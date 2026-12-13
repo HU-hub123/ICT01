@@ -2371,3 +2371,62 @@ table.cmp td {
   .api-main { min-width: 100%; }
   .seg button { padding: 4px 10px; }
 }
+
+/* mobile topbar: keep nav on one line */
+.mobile-new { display: none; }
+@media (max-width: 720px) {
+  .topbar-in {
+    padding: 0 10px;
+    gap: 8px;
+  }
+  .brand {
+    font-size: 16px;
+    white-space: nowrap;
+    flex: none;
+  }
+  .brand .ver-tag { display: none; }
+  .nav {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav button {
+    white-space: nowrap;
+    flex: none;
+    padding: 4px 9px;
+    font-size: var(--fs-sm);
+  }
+  .topbar-right { gap: 4px; flex: none; }
+  .topbar-right > .btn.primary.sm { display: none; }
+  .mobile-new { display: inline-flex; align-items: center; justify-content: center; }
+}
+
+@media (max-width: 720px) { .nav { margin-left: 0; } }
+
+
+.api-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--r-pill);
+  padding: 4px 8px;
+}
+.api-picker select {
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  max-width: 190px;
+  cursor: pointer;
+}
+.api-picker select:focus { color: var(--brand-dark); }
+@media (max-width: 720px) {
+  .api-picker { display: none; }
+}

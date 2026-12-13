@@ -60,21 +60,50 @@ export function App() {
             ))}
           </nav>
           <div className="topbar-right">
-            <button
-              type="button"
-              className="model-chip"
-              onClick={() => store.openSettings()}
-              title={api ? `${api.baseUrl} · ${api.model}` : "还没有接入模型"}
-            >
-              <span className={`dot ${api ? "ok" : "warn"}`} aria-hidden="true" />
-              <span>{api ? api.name || api.model : "未接模型"}</span>
-            </button>
+            {state.apiProfiles.length ? (
+              <label className="api-picker" title="切换当前使用的接口">
+                <span
+                  className={`dot ${api ? "ok" : "warn"}`}
+                  aria-hidden="true"
+                />
+                <select
+                  value={state.activeProfileId || ""}
+                  onChange={(event) => store.setActiveProfile(event.target.value)}
+                  aria-label="当前使用的接口"
+                >
+                  {state.apiProfiles.map((profile) => (
+                    <option value={profile.id} key={profile.id}>
+                      {profile.name || profile.model}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <button
+                type="button"
+                className="model-chip"
+                onClick={() => store.openSettings()}
+                title="还没有接入模型"
+              >
+                <span className="dot warn" aria-hidden="true" />
+                <span>未接模型</span>
+              </button>
+            )}
             <button
               type="button"
               className="btn primary sm"
               onClick={() => store.newSession()}
             >
               新判断
+            </button>
+            <button
+              type="button"
+              className="icon-btn mobile-new"
+              onClick={() => store.newSession()}
+              title="新判断"
+              aria-label="新判断"
+            >
+              ＋
             </button>
             <button
               type="button"
