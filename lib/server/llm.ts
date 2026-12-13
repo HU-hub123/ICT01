@@ -114,6 +114,13 @@ export function hostOf(raw: string): string {
   }
 }
 
+/**
+ * 从 /chat/completions 推出同源的 /models 地址，用于“获取可用模型”。
+ */
+export function modelsUrlFromChat(chatUrl: string): string {
+  return chatUrl.replace(/\/chat\/completions$/, "/models");
+}
+
 function extractContent(data: unknown): string {
   if (!data || typeof data !== "object") return "";
   const choices = (data as { choices?: unknown }).choices;

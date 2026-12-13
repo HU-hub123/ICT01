@@ -2430,3 +2430,26 @@ table.cmp td {
 @media (max-width: 720px) {
   .api-picker { display: none; }
 }
+
+.api-resolved {
+  margin: 2px 0 6px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.api-resolved b {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.api-advanced {
+  margin: 10px 0;
+  border-top: 1px dashed var(--line);
+  padding-top: 10px;
+}
+.api-advanced summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  margin-bottom: 4px;
+}
+.api-advanced .field { margin-top: 10px; }

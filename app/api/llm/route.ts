@@ -26,6 +26,7 @@ import {
 } from "@/lib/server/llm";
 import { ROLE_LABELS, ROLE_ORDER } from "@/lib/angles";
 import type { StageKey } from "@/lib/stages";
+import { clientIp, rateLimited } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,32 +57,6 @@ const bodySchema = z.object({
 });
 
 type Body = z.infer<typeof bodySchema>;
-
-const buckets = new Map<string, { count: number; resetAt: number }>();
-
-function rateLimited(ip: string): boolean {
-  const limit = Number(process.env.RATE_LIMIT_PER_5MIN || 120);
-  if (!Number.isFinite(limit) || limit <= 0) return false;
-  const now = Date.now();
-  const bucket = buckets.get(ip);
-  if (!bucket || bucket.resetAt < now) {
-    buckets.set(ip, { count: 1, resetAt: now + 5 * 60_000 });
-    if (buckets.size > 5000) {
-      for (const [key, value] of buckets) {
-        if (value.resetAt < now) buckets.delete(key);
-      }
-    }
-    return false;
-  }
-  bucket.count++;
-  return bucket.count > limit;
-}
-
-function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return request.headers.get("x-real-ip") || "local";
-}
 
 function angleMap(payload: Record<string, unknown>): Record<string, Angle> {
   const map: Record<string, Angle> = {};
@@ -278,7 +253,7 @@ function jsonError(error: unknown): NextResponse {
 
 export async function POST(request: Request): Promise<Response> {
   const ip = clientIp(request);
-  if (rateLimited(ip)) {
+  if (rateLimited(ip, Number(process.env.RATE_LIMIT_PER_5MIN || 120))) {
     return NextResponse.json(
       { ok: false, error: "请求太频繁了，等几分钟再试", code: "RATE_LIMIT" },
       { status: 429 },

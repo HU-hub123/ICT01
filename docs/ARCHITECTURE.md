@@ -7,7 +7,9 @@
   ├─ 页面：判断 / 账本 / 记忆 / 角度库
   ├─ 状态：lib/store.ts（不可变状态 + localStorage）
   ├─ 领域逻辑：日期、事实、画像、流水线、解析、语气
-  └─ 调模型：POST /api/llm（只传结构化输入，不传提示词）
+  ├─ 识别接口：lib/providers.ts（Key 前缀 → Base URL / 默认模型）
+  ├─ 调模型：POST /api/llm（只传结构化输入，不传提示词）
+  └─ 拉模型列表：POST /api/models（只传 baseUrl + key）
         │
         ▼
 Next.js Route Handler（Node.js）
@@ -15,6 +17,7 @@ Next.js Route Handler（Node.js）
   ├─ 服务端拼提示词（lib/server/prompts.ts）
   ├─ 调上游 OpenAI 兼容接口（lib/server/llm.ts）
   ├─ JSON 契约校验 + 单次修复（lib/parse.ts, lib/contracts.ts）
+  ├─ GET 上游 /models 拉模型列表（app/api/models/route.ts）
   └─ SSE 流式返回聊天
 ```
 
@@ -312,6 +315,14 @@ deriveFacts
 - 上游忽略 `stream=true` 时，自动降级为普通 JSON 并一次性发出；
 - 客户端断开 → `request.signal` 取消上游。
 
+### 8.5 模型列表与接口识别
+
+- `lib/providers.ts` 只根据 Key 的**公开前缀**猜测供应商：`sk-or-v1-` / `gsk_` / `AIza` / `id.secret` / `sk-proj-`；`sk-` 多家通用，默认 DeepSeek，UI 允许一键切换。
+- `POST /api/models` 接收 `{baseUrl, apiKey}`，复用 `normalizeBaseUrl` 做 SSRF 校验，把 `/chat/completions` 换成 `/models` 后 GET。
+- 上游返回的 `data[].id` 或 `models[]` 会被去重、截断到 200 个；只返回模型 id，不返回 key、不落盘。
+- 15s 超时；接口不支持 `/models` 时返回明确错误，UI 保留默认模型，不阻塞保存。
+- 该接口只把 Key 发给用户自己填的 Base URL，不向第三方探测。
+
 ---
 
 ## 9. 前端状态
@@ -340,8 +351,11 @@ deriveFacts
 | 路径 | 职责 |
 |---|---|
 | `app/api/llm/route.ts` | 唯一模型入口；提示词、契约、修复、SSE |
+| `app/api/models/route.ts` | 上游 `/models` 代理；只返回模型 id，不落盘 |
 | `lib/server/prompts.ts` | 服务端提示词；**不得被客户端组件 import** |
-| `lib/server/llm.ts` | 上游调用、URL 规范化、SSRF、超时、SSE |
+| `lib/server/llm.ts` | 上游调用、URL 规范化、`/models` 地址推导、SSRF、超时、SSE |
+| `lib/server/rate-limit.ts` | 两个代理共用的按 IP 限流 |
+| `lib/providers.ts` | Key 前缀识别供应商、默认 Base URL / 模型、模型候选 |
 | `lib/pipeline.ts` | 阶段编排、检索、张力兜底、降级 |
 | `lib/date.ts` | 确定性日期推导 |
 | `lib/profile.ts` | 两层画像、证据门槛、合并、总结清洗 |

@@ -3,66 +3,29 @@
 import { useMemo, useRef, useState } from "react";
 import { useApp } from "./StoreProvider";
 import { Modal } from "./Modal";
-import { testConnection } from "@/lib/llm";
+import { fetchModels, testConnection } from "@/lib/llm";
+import {
+  PROVIDERS,
+  detectProvider,
+  modelOptions,
+  providerById,
+  providerForBaseUrl,
+  type ProviderId,
+} from "@/lib/providers";
 import { activeProfile } from "@/lib/store";
 import { tierLabel } from "@/lib/stages";
 import type { ApiProfile } from "@/lib/types";
 import { formatBytes, formatDate, uid } from "@/lib/utils";
 
-const PRESETS: Array<{
-  label: string;
-  name: string;
-  baseUrl: string;
-  model: string;
-}> = [
-  {
-    label: "DeepSeek",
-    name: "DeepSeek",
-    baseUrl: "https://api.deepseek.com",
-    model: "deepseek-chat",
-  },
-  {
-    label: "智谱 GLM-4-Flash（免费档）",
-    name: "智谱 Flash",
-    baseUrl: "https://open.bigmodel.cn/api/paas/v4",
-    model: "glm-4-flash",
-  },
-  {
-    label: "硅基流动 Qwen 7B（免费档）",
-    name: "硅基 Qwen",
-    baseUrl: "https://api.siliconflow.cn/v1",
-    model: "Qwen/Qwen2.5-7B-Instruct",
-  },
-  {
-    label: "阿里百炼 qwen-turbo",
-    name: "百炼 turbo",
-    baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
-    model: "qwen-turbo",
-  },
-  {
-    label: "OpenAI gpt-4o-mini",
-    name: "OpenAI mini",
-    baseUrl: "https://api.openai.com/v1",
-    model: "gpt-4o-mini",
-  },
-];
-
 type Draft = {
   id: string | null;
   name: string;
+  providerId: ProviderId | "auto";
+  providerManual: boolean;
   baseUrl: string;
   apiKey: string;
   model: string;
   tier: ApiProfile["tier"];
-};
-
-const EMPTY_DRAFT: Draft = {
-  id: null,
-  name: "",
-  baseUrl: "",
-  apiKey: "",
-  model: "",
-  tier: "auto",
 };
 
 export function SettingsDialog() {
@@ -70,33 +33,155 @@ export function SettingsDialog() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [message, setMessage] = useState("");
-  const [importMessage, setImportMessage] = useState("");
+  const [modelMessage, setModelMessage] = useState("");
+  const [remoteModels, setRemoteModels] = useState<string[]>([]);
   const [testing, setTesting] = useState(false);
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [importMessage, setImportMessage] = useState("");
 
   const profiles = state.apiProfiles;
   const active = activeProfile(state);
-  const bytes = useMemo(() => store.storageBytes(), [store, state.sessions, state.profile]);
+  const bytes = useMemo(
+    () => store.storageBytes(),
+    [store, state.sessions, state.profile],
+  );
+
+  const resolvedProvider = draft
+    ? draft.providerId === "auto"
+      ? detectProvider(draft.apiKey)
+      : providerById(draft.providerId)
+    : null;
+  const options = resolvedProvider
+    ? modelOptions(resolvedProvider, remoteModels)
+    : [];
+  const note = draft
+    ? draft.providerId === "auto"
+      ? "粘贴 Key 后自动识别；识别不出就手动选接口。"
+      : resolvedProvider?.note || ""
+    : "";
 
   function startEdit(profile?: ApiProfile) {
     setMessage("");
-    setDraft(
-      profile
-        ? {
-            id: profile.id,
-            name: profile.name,
-            baseUrl: profile.baseUrl,
-            apiKey: profile.apiKey,
-            model: profile.model,
-            tier: profile.tier,
-          }
-        : { ...EMPTY_DRAFT },
-    );
+    setModelMessage("");
+    setRemoteModels([]);
+    if (profile) {
+      const matched = providerForBaseUrl(profile.baseUrl);
+      setDraft({
+        id: profile.id,
+        name: profile.name,
+        providerId: matched.id,
+        providerManual: true,
+        baseUrl: profile.baseUrl,
+        apiKey: profile.apiKey,
+        model: profile.model,
+        tier: profile.tier,
+      });
+    } else {
+      setDraft({
+        id: null,
+        name: "",
+        providerId: "auto",
+        providerManual: false,
+        baseUrl: "",
+        apiKey: "",
+        model: "",
+        tier: "auto",
+      });
+    }
+  }
+
+  function handleKeyChange(value: string) {
+    setRemoteModels([]);
+    setModelMessage("");
+    setMessage("");
+    setDraft((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, apiKey: value };
+      if (!prev.providerManual) {
+        const detected = detectProvider(value);
+        if (detected.id !== "custom") {
+          next.providerId = detected.id;
+          next.baseUrl = detected.baseUrl;
+          next.model = detected.defaultModel;
+          next.name = prev.name || detected.label;
+        } else if (!value.trim()) {
+          next.providerId = "auto";
+          next.baseUrl = "";
+          next.model = "";
+        }
+      }
+      return next;
+    });
+  }
+
+  function handleProviderChange(value: string) {
+    setRemoteModels([]);
+    setModelMessage("");
+    setDraft((prev) => {
+      if (!prev) return prev;
+      if (value === "auto") {
+        const detected = detectProvider(prev.apiKey);
+        if (detected.id === "custom") {
+          return { ...prev, providerId: "auto", providerManual: false };
+        }
+        return {
+          ...prev,
+          providerId: detected.id,
+          providerManual: false,
+          baseUrl: detected.baseUrl,
+          model: detected.defaultModel,
+          name: prev.name || detected.label,
+        };
+      }
+      const provider = providerById(value);
+      return {
+        ...prev,
+        providerId: provider.id,
+        providerManual: true,
+        baseUrl: provider.baseUrl,
+        model: provider.defaultModel,
+        name: prev.name || provider.label,
+      };
+    });
+  }
+
+  async function loadModels() {
+    if (!draft) return;
+    if (!draft.apiKey.trim() || !draft.baseUrl.trim()) {
+      setModelMessage("先填 Key 和接口地址。");
+      return;
+    }
+    setLoadingModels(true);
+    setModelMessage("正在向接口要模型列表…");
+    try {
+      const models = await fetchModels({
+        baseUrl: draft.baseUrl,
+        apiKey: draft.apiKey,
+      });
+      setRemoteModels(models);
+      if (!models.length) {
+        setModelMessage("接口没有返回模型列表，先用默认模型。");
+        return;
+      }
+      const preferred =
+        [draft.model, resolvedProvider?.defaultModel].find(
+          (model) => model && models.includes(model),
+        ) || models[0];
+      setDraft((prev) => (prev ? { ...prev, model: preferred } : prev));
+      setModelMessage(`找到 ${models.length} 个模型，已选 ${preferred}`);
+    } catch (error) {
+      setModelMessage(
+        (error as Error)?.message || "这个接口不支持模型列表，先用默认模型。",
+      );
+    } finally {
+      setLoadingModels(false);
+    }
   }
 
   async function testDraft() {
     if (!draft) return;
     if (!draft.baseUrl.trim() || !draft.apiKey.trim() || !draft.model.trim()) {
-      setMessage("接口地址、Key、模型名都要填");
+      setMessage("接口地址、Key、模型名都要有。");
       return;
     }
     setTesting(true);
@@ -118,12 +203,20 @@ export function SettingsDialog() {
   function saveDraft() {
     if (!draft) return;
     if (!draft.baseUrl.trim() || !draft.model.trim()) {
-      setMessage("接口地址和模型名必须填");
+      setMessage(
+        draft.providerId === "custom"
+          ? "自定义接口要在高级设置里填 Base URL 和模型名。"
+          : "先粘贴 Key，让接口和模型自动识别。",
+      );
+      return;
+    }
+    if (!draft.apiKey.trim()) {
+      setMessage("API Key 也要填。");
       return;
     }
     store.saveApiProfile({
       id: draft.id,
-      name: draft.name,
+      name: draft.name || resolvedProvider?.label || draft.model,
       baseUrl: draft.baseUrl,
       apiKey: draft.apiKey,
       model: draft.model,
@@ -143,16 +236,16 @@ export function SettingsDialog() {
     anchor.download = filename;
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    store.warn(state.ui.includeKeysInExport ? "已导出（含 Key）" : "已导出（不含 Key）");
+    store.warn(
+      state.ui.includeKeysInExport ? "已导出（含 Key）" : "已导出（不含 Key）",
+    );
   }
 
   async function importBackup(file: File) {
     const text = await file.text();
     const result = store.importBackup(text);
     setImportMessage(result.message);
-    if (result.ok) {
-      store.warn(result.message);
-    }
+    if (result.ok) store.warn(result.message);
   }
 
   return (
@@ -161,7 +254,7 @@ export function SettingsDialog() {
         <div>
           <h2 className="modal-title">设置</h2>
           <p className="mut-sm" style={{ marginTop: 4 }}>
-            Key 只存在这台设备的浏览器里，只随请求发给你填的接口；服务端不落盘、不写日志。
+            Key 只存在这台设备的浏览器里，不会上传到我们的服务器。
           </p>
         </div>
         <button
@@ -177,9 +270,6 @@ export function SettingsDialog() {
       <section className="settings-section">
         <div className="row" style={{ alignItems: "baseline" }}>
           <h3 className="section-title">模型接口</h3>
-          <span className="mut-sm">
-            可以存多套，点一下切换；每个都可以自己命名。
-          </span>
           <span className="grow" />
           <button
             type="button"
@@ -251,92 +341,110 @@ export function SettingsDialog() {
             })
           ) : (
             <div className="empty" style={{ padding: "12px 0" }}>
-              <p>还没有接口。加一个再开始。</p>
+              <p>还没有接口。粘贴一个 Key 开始。</p>
             </div>
           )}
         </div>
 
         {draft ? (
           <div className="api-form">
-            <div className="row" style={{ alignItems: "flex-end" }}>
-              <label className="field" style={{ flex: 1, minWidth: 160, margin: 0 }}>
-                <span className="field-label">给它起个名字</span>
-                <input
-                  className="input"
-                  value={draft.name}
-                  placeholder="DeepSeek 主力 / 便宜小模型"
-                  onChange={(event) =>
-                    setDraft({ ...draft, name: event.target.value })
-                  }
-                />
-              </label>
-              <label className="field" style={{ width: 190, margin: 0 }}>
-                <span className="field-label">快速填入</span>
-                <select
-                  className="select"
-                  value=""
-                  onChange={(event) => {
-                    const preset = PRESETS[Number(event.target.value)];
-                    if (!preset) return;
-                    setDraft({
-                      ...draft,
-                      name: draft.name || preset.name,
-                      baseUrl: preset.baseUrl,
-                      model: preset.model,
-                    });
-                  }}
-                >
-                  <option value="">选一个常见接口</option>
-                  {PRESETS.map((preset, index) => (
-                    <option value={index} key={preset.label}>
-                      {preset.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            <label className="field">
-              <span className="field-label">接口地址（Base URL）</span>
-              <input
-                className="input"
-                value={draft.baseUrl}
-                placeholder="https://api.deepseek.com"
-                onChange={(event) =>
-                  setDraft({ ...draft, baseUrl: event.target.value })
-                }
-              />
-              <span className="field-hint">
-                会自动补 /chat/completions；填到 /v1 也可以。
-              </span>
-            </label>
-
             <label className="field">
               <span className="field-label">API Key</span>
               <input
                 className="input"
                 type="password"
                 value={draft.apiKey}
-                placeholder="sk-…"
-                onChange={(event) =>
-                  setDraft({ ...draft, apiKey: event.target.value })
-                }
+                placeholder="粘贴 Key，接口和模型会自动识别"
+                autoFocus
+                onChange={(event) => handleKeyChange(event.target.value)}
               />
             </label>
 
-            <div className="row" style={{ alignItems: "flex-end" }}>
-              <label className="field" style={{ flex: 1, margin: 0, minWidth: 180 }}>
-                <span className="field-label">模型名</span>
+            <div className="row" style={{ alignItems: "flex-end", gap: 10 }}>
+              <label className="field" style={{ flex: "0 0 170px", margin: 0 }}>
+                <span className="field-label">接口</span>
+                <select
+                  className="select"
+                  value={draft.providerId}
+                  onChange={(event) => handleProviderChange(event.target.value)}
+                >
+                  <option value="auto">自动识别</option>
+                  {PROVIDERS.map((provider) => (
+                    <option value={provider.id} key={provider.id}>
+                      {provider.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="field" style={{ flex: 1, minWidth: 170, margin: 0 }}>
+                <span className="field-label">模型</span>
                 <input
                   className="input"
+                  list="model-options"
                   value={draft.model}
-                  placeholder="deepseek-chat"
+                  placeholder="自动填入，也可以自己改"
                   onChange={(event) =>
                     setDraft({ ...draft, model: event.target.value })
                   }
                 />
+                <datalist id="model-options">
+                  {options.map((model) => (
+                    <option value={model} key={model} />
+                  ))}
+                </datalist>
               </label>
-              <label className="field" style={{ width: 200, margin: 0 }}>
+
+              <button
+                type="button"
+                className="btn"
+                onClick={() => void loadModels()}
+                disabled={loadingModels}
+              >
+                {loadingModels ? "获取中…" : "获取模型"}
+              </button>
+            </div>
+
+            <label className="field" style={{ marginTop: 10 }}>
+              <span className="field-label">名称（可选）</span>
+              <input
+                className="input"
+                value={draft.name}
+                placeholder="例如：DeepSeek 主力"
+                onChange={(event) =>
+                  setDraft({ ...draft, name: event.target.value })
+                }
+              />
+            </label>
+
+            <p className="api-resolved">
+              将使用：<b>{draft.baseUrl || "待填"}</b>
+              <span> · </span>
+              <b>{draft.model || "待选"}</b>
+            </p>
+
+            {note ? <p className="field-hint">{note}</p> : null}
+            {modelMessage ? (
+              <p className="field-hint">{modelMessage}</p>
+            ) : null}
+
+            <details
+              className="api-advanced"
+              open={draft.providerId === "custom" || undefined}
+            >
+              <summary>高级设置</summary>
+              <label className="field">
+                <span className="field-label">接口地址（Base URL）</span>
+                <input
+                  className="input"
+                  value={draft.baseUrl}
+                  placeholder="https://api.example.com/v1"
+                  onChange={(event) =>
+                    setDraft({ ...draft, baseUrl: event.target.value })
+                  }
+                />
+              </label>
+              <label className="field">
                 <span className="field-label">能力档位</span>
                 <select
                   className="select"
@@ -348,17 +456,13 @@ export function SettingsDialog() {
                     })
                   }
                 >
-                  <option value="auto">自动判断（推荐）</option>
+                  <option value="auto">自动判断</option>
                   <option value="strong">强模型</option>
                   <option value="standard">标准</option>
                   <option value="lite">小模型（精简流程）</option>
                 </select>
               </label>
-            </div>
-
-            <p className="field-hint">
-              小模型会自动走三步精简流程，并强制用系统算好的日期；强模型走完整四步。
-            </p>
+            </details>
 
             <div className="row">
               <button type="button" className="btn primary" onClick={saveDraft}>
@@ -378,6 +482,7 @@ export function SettingsDialog() {
                 onClick={() => {
                   setDraft(null);
                   setMessage("");
+                  setModelMessage("");
                 }}
               >
                 取消
@@ -395,7 +500,7 @@ export function SettingsDialog() {
       <section className="settings-section">
         <h3 className="section-title">数据</h3>
         <p className="mut-sm" style={{ margin: "4px 0 10px" }}>
-          判断、记忆、接口都存在本机 localStorage。换浏览器不会自动同步。
+          判断、记忆、接口都在本机；换浏览器不会自动同步。
         </p>
         <div className="row">
           <button type="button" className="btn" onClick={exportBackup}>
@@ -457,11 +562,9 @@ export function SettingsDialog() {
       <section className="settings-section">
         <h3 className="section-title">关于</h3>
         <p className="mut-sm">
-          认知脚手架 v1.0 · 判断过程可检查、可回放、可复盘。
-        </p>
-        <p className="mut-sm">
-          当前接口：{active ? `${active.name} · ${active.model}` : "未配置"}；
-          最近使用 {active?.updatedAt ? formatDate(active.updatedAt) : "—"}。
+          认知脚手架 v1.0 · 当前接口：
+          {active ? `${active.name} · ${active.model}` : "未配置"}
+          {active?.updatedAt ? ` · ${formatDate(active.updatedAt)}` : ""}
         </p>
       </section>
     </Modal>

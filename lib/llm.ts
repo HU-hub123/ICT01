@@ -144,3 +144,24 @@ export async function testConnection(profile: ApiProfile): Promise<{
     };
   }
 }
+
+export async function fetchModels(profile: {
+  baseUrl: string;
+  apiKey: string;
+}): Promise<string[]> {
+  const response = await fetch("/api/models", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ profile }),
+    cache: "no-store",
+  });
+  const json = (await response.json().catch(() => null)) as {
+    ok?: boolean;
+    models?: string[];
+    error?: string;
+  } | null;
+  if (!response.ok || !json?.ok) {
+    throw new ClientLLMError(json?.error || "获取模型列表失败");
+  }
+  return Array.isArray(json.models) ? json.models : [];
+}
