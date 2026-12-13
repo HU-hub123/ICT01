@@ -1,4 +1,5 @@
 import { ensureCoreBlocks, sanitizeBlocks } from "./blocks";
+import { detectDomain } from "./domains";
 import { sanitizeFacts } from "./facts";
 import { detectScene } from "./tone";
 import type {
@@ -281,6 +282,17 @@ export function sanitizeVersion(value: unknown): Version | null {
     },
     mode: row.mode === "lite" ? "lite" : "full",
     degraded: row.degraded === true,
+    domainRef: (() => {
+      const ref = record(row.domainRef);
+      const key = clampText(ref.key, 80);
+      if (!key) return undefined;
+      return {
+        key,
+        label: clampText(ref.label, 40) || key,
+        summary: clampText(ref.summary, 500),
+        sampleCount: clampNumber(ref.sampleCount ?? 0, 0, 10_000),
+      };
+    })(),
   };
 }
 
@@ -400,6 +412,10 @@ export function sanitizeSession(value: unknown): Session | null {
     )
       ? (row.scene as Session["scene"])
       : detectScene(question),
+    domain:
+      typeof row.domain === "string" && row.domain
+        ? row.domain
+        : detectDomain(question),
     facts: sanitizeFacts(row.facts),
     chat: list(row.chat)
       .map(sanitizeChatMessage)

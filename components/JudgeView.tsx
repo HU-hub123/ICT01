@@ -599,6 +599,14 @@ function CanvasPanel() {
                 </span>
               </>
             ) : null}
+            {version.domainRef ? (
+              <>
+                <span>·</span>
+                <span title="这次判断参考了同类问题的历史倾向">
+                  参考 {version.domainRef.label} · {version.domainRef.sampleCount} 次
+                </span>
+              </>
+            ) : null}
             {memories.length ? (
               <>
                 <span>·</span>

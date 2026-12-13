@@ -1,4 +1,14 @@
 import { ANGLE_MAP, allAngles, ROLE_LABELS } from "./angles";
+import {
+  applyDomainMerge,
+  detectDomain,
+  domainTendencyLines,
+  findDomainProfile,
+  getAxis,
+  getDomainDef,
+  mergeTendencies,
+  resolveDomainKey,
+} from "./domains";
 import { makeFact, mergeFacts, sanitizeFacts, sanitizeKind } from "./facts";
 import { callStage, streamChat, testConnection, ClientLLMError } from "./llm";
 import { migrateLegacy } from "./migration";
@@ -10,6 +20,7 @@ import {
   expireSituation,
   isConfirmedPattern,
   isDurableSituation,
+  looksLikePatternEvidence,
   sanitizeProfile,
   sanitizeSummary,
 } from "./profile";
@@ -939,12 +950,14 @@ export class Store {
       text: question,
     };
     const scene = detectScene(question);
+    const domain = detectDomain(question);
     const session: Session = reuse
       ? {
           ...reuse,
           question,
           title: question.slice(0, 40),
           scene,
+          domain,
           facts: [],
           chat: [userMessage],
           updatedAt: nowIso(),
@@ -956,6 +969,7 @@ export class Store {
           createdAt: nowIso(),
           updatedAt: nowIso(),
           scene,
+          domain,
           facts: [],
           chat: [userMessage],
           versions: [],
@@ -1044,6 +1058,14 @@ export class Store {
         at: nowIso(),
         text: `记下你的决定${decision.choice ? `：${decision.choice}` : ""}。之后可以在账本里回填结果。`,
       });
+      const fresh =
+        this.state.sessions.find((item) => item.id === session.id) || session;
+      await this.updateDomainMemory(
+        fresh,
+        version,
+        this.chatTailOf(fresh),
+        true,
+      );
       return;
     }
 
@@ -1152,6 +1174,7 @@ export class Store {
           message,
           scene: session.scene,
           decisionMade,
+          domain: this.domainPayload(session),
         },
         {
           signal: abort.signal,
@@ -1603,42 +1626,164 @@ export class Store {
     sessionId: string,
     version: Version,
   ): Promise<void> {
-    const state = this.state;
-    const profile = activeProfile(state);
-    const session = state.sessions.find((item) => item.id === sessionId);
-    if (!profile || !session) return;
-    const chatTail = session.chat
+    const session = this.state.sessions.find((item) => item.id === sessionId);
+    if (!session) return;
+    const chatTail = this.chatTailOf(session);
+    await this.updateDomainMemory(session, version, chatTail, false);
+  }
+
+  private chatTailOf(session: Session, limit = 1500): string {
+    return session.chat
       .filter((message) => message.type === "user" || message.type === "bot")
       .slice(-6)
-      .map((message) => `${message.type === "user" ? "用户" : "我"}：${message.text}`)
+      .map(
+        (message) =>
+          `${message.type === "user" ? "用户" : "我"}：${message.text}`,
+      )
       .join("\n")
-      .slice(-1500);
+      .slice(-limit);
+  }
+
+  private domainPayload(session: Session) {
+    const key = session.domain || detectDomain(session.question);
+    const domain = findDomainProfile(this.state.profile, key);
+    return {
+      key: domain.key,
+      label: domain.label,
+      summary: domain.summary,
+      sampleCount: domain.sampleCount,
+      tendencies: domain.tendencies
+        .filter((tendency) => tendency.status !== "retired")
+        .slice(0, 4)
+        .map((tendency) => ({ text: tendency.text })),
+    };
+  }
+
+  private async updateDomainMemory(
+    session: Session,
+    version: Version,
+    chatTail: string,
+    decision: boolean,
+  ): Promise<void> {
+    const profile = activeProfile(this.state);
+    if (!profile) return;
+    const domainKey = session.domain || detectDomain(session.question);
+    const domain = findDomainProfile(this.state.profile, domainKey);
+    const axes = getDomainDef(domainKey).axes.map((axis) => ({
+      key: axis.key,
+      left: axis.left,
+      right: axis.right,
+    }));
     try {
       const { data } = await callStage<MemoryResult>(profile, "memory", {
         question: session.question,
         judgment: version.spine.judgment,
         confirmedFacts: version.factsRecap.confirmedFacts,
         chatTail,
-        existingSituation: state.profile.situation.map((item) => item.text),
-        existingThinking: state.profile.thinking.map((item) => item.text),
+        existingSituation: this.state.profile.situation.map((item) => item.text),
+        domain: {
+          key: domain.key,
+          label: domain.label,
+          summary: domain.summary,
+          sampleCount: domain.sampleCount,
+        },
+        existingDomain: {
+          summary: domain.summary,
+          tendencyTexts: domainTendencyLines(domain),
+        },
+        axes,
+        decision,
       });
-      const result = applyMemory({
+
+      const resolvedKey = resolveDomainKey(
+        data.domain || domainKey,
+        data.parentDomain,
+      );
+      const target = findDomainProfile(this.state.profile, resolvedKey);
+      const sourceText = `${session.question}\n${chatTail}`;
+      const incoming = (data.tendencies || [])
+        .filter(
+          (item) =>
+            Boolean(getAxis(resolvedKey, item.axis)) &&
+            looksLikePatternEvidence(sourceText, item.evidenceQuote),
+        )
+        .map((item) => ({
+          axis: item.axis,
+          pole: item.pole,
+          evidenceQuote: item.evidenceQuote,
+          confidence: item.confidence,
+          text: item.text,
+        }));
+
+      const merged = mergeTendencies(
+        {
+          ...target,
+          key: resolvedKey,
+          label:
+            data.domainLabel &&
+            resolvedKey.startsWith("custom:")
+              ? data.domainLabel
+              : getDomainDef(resolvedKey).label,
+          parentKey: data.parentDomain || target.parentKey,
+        },
+        incoming,
+        {
+          sessionId: session.id,
+          question: session.question,
+          at: nowIso(),
+        },
+      );
+      const summary = sanitizeSummary(data.summary);
+      merged.summary = summary || merged.summary;
+
+      const withSituation = applyMemory({
         profile: this.state.profile,
         question: session.question,
         userText: chatTail,
-        sessionId,
+        sessionId: session.id,
         situation: data.situation || [],
-        thinking: data.thinking || [],
-        summary: data.summary || "",
+        thinking: [],
+        summary: "",
       });
+      const nextProfile = applyDomainMerge(
+        withSituation.profile,
+        merged,
+        session.id,
+      );
+
+      const oldDomain = session.domain;
+      this.updateSession(session.id, (item) => ({
+        ...item,
+        domain: resolvedKey,
+      }));
       this.set((prev) => ({
         ...prev,
-        profile: { ...result.profile, updatedAt: nowIso() },
+        profile: { ...nextProfile, updatedAt: nowIso() },
       }));
-      const added = result.addedSituation + result.addedThinking;
+
+      if (resolvedKey !== oldDomain || data.domainNote) {
+        const note =
+          data.domainNote ||
+          (data.parentDomain
+            ? `「${data.domainLabel || "这类问题"}」更像「${getDomainDef(resolvedKey).label}」，我归到「${getDomainDef(resolvedKey).label}」里一起累计。`
+            : `新开一个领域：「${merged.label}」。`);
+        const alreadySaid = session.chat.some(
+          (message) => message.type === "sys" && message.text === note,
+        );
+        if (!alreadySaid) {
+          this.appendChat(session.id, {
+            id: uid("m"),
+            type: "sys",
+            at: nowIso(),
+            text: note,
+          });
+        }
+      }
+
+      const added = withSituation.addedSituation + incoming.length;
       if (added > 0) {
         this.warn(
-          `记下 ${result.addedSituation} 条处境、${result.addedThinking} 条观察`,
+          `记下 ${withSituation.addedSituation} 条长期背景、${incoming.length} 条领域倾向`,
         );
       }
     } catch {

@@ -83,25 +83,51 @@ type Session = {
 };
 ```
 
-### 2.3 两层画像（Profile）
+### 2.3 记忆：长期背景 + 领域倾向（Profile）
 
 ```ts
 type Profile = {
   situation: SituationItem[];          // 长期背景：在哪、在做什么、长期约束
-  thinking: ThinkingPattern[];         // 判断方式：倾向、价值、偏差、回避、风格
-  summary: string;                     // 只根据 thinking 生成
+  domains: DomainProfile[];            // 按问题领域积累的倾向
+  thinking: ThinkingPattern[];         // 旧版数据兼容，新 UI 不再使用
+  summary: string;                     // 旧版数据兼容
   updatedAt: string | null;
 };
 
-type ThinkingPattern = {
-  text: string;
-  category: "tendency" | "value" | "bias" | "avoidance" | "style";
-  confidence: number;                  // 0–0.95
-  evidence: { quote; sessionId; at }[];
-  status: "candidate" | "confirmed" | "retired";
-  userEdited?: boolean;
+type DomainProfile = {
+  key: string;                         // development / relationship / money / lifestyle / other / custom:*
+  label: string;
+  parentKey: string | null;            // 自定义领域折叠到固定类时使用
+  summary: string;                     // 这个领域的 2–3 句分析
+  tendencies: DomainTendency[];
+  sessions: string[];                  // 贡献过证据的会话
+  sampleCount: number;
+  updatedAt: string | null;
+};
+
+type DomainTendency = {
+  axis: string;                        // growth_stability / long_short / ...
+  text: string;                        // “更看重成长，而不是短期稳定”
+  score: number;                       // -1..1，负=左极，正=右极
+  confidence: number;                  // 0..1
+  mass: number;                        // 衰减后的有效证据量
+  evidence: DomainEvidence[];
+  status: "observing" | "formed" | "shifting" | "retired";
+  trend: "rising" | "falling" | "stable";
+  updatedAt: string;
+};
+
+type DomainEvidence = {
+  quote: string;
+  sessionId: string | null;
+  question: string;
+  at: string;
+  direction: number;                   // -1..1
+  strength: number;                    // 0.2..0.9
 };
 ```
+
+领域定义与修正函数在 `lib/domains.ts`；长期背景过滤在 `lib/profile.ts`。
 
 ### 2.4 本地存储
 
@@ -109,7 +135,7 @@ type ThinkingPattern = {
 |---|---|
 | `cs.v4.profiles` | 多套 API 配置（含 Key，仅本机） |
 | `cs.v4.sessions` | 所有判断、版本、对话、复盘 |
-| `cs.v4.profile` | 两层画像 |
+| `cs.v4.profile` | 长期背景 + 领域倾向 |
 | `cs.v4.angles` | 自定义思维模型 |
 | `cs.v4.meta` | 当前会话、当前接口、视图 |
 
@@ -221,7 +247,7 @@ deriveFacts
 
 ---
 
-## 6. 两层画像与证据门槛
+## 6. 领域倾向与修正函数
 
 ### 6.1 提取
 
@@ -229,11 +255,28 @@ deriveFacts
 
 ```json
 {
-  "situation": [{ "text": "在绵阳上大学，家在简阳", "kind": "context", "validUntil": null }],
-  "thinking": [{ "text": "在时间冲突时倾向于先保住确定性任务", "category": "tendency", "evidenceQuote": "我更想先保住考试", "confidence": 0.3 }],
-  "summary": "只有 thinking 非空时才写；否则空字符串"
+  "domain": "development",
+  "domainLabel": "个人发展",
+  "parentDomain": null,
+  "domainNote": "",
+  "tendencies": [
+    {
+      "axis": "growth_stability",
+      "pole": "right",
+      "evidenceQuote": "我更想先工作两年再读研",
+      "confidence": 0.5,
+      "text": "在个人发展上更看重成长空间，而不是短期稳定"
+    }
+  ],
+  "situation": [
+    { "text": "在绵阳上大学，家在简阳", "kind": "context", "validUntil": null }
+  ],
+  "summary": "目前看，他在个人发展上更看重成长空间；样本还少，先当观察。"
 }
 ```
+
+- 领域先判固定 5 类；确实不像时才允许新领域，像固定类就折叠回去并在 `domainNote` 说明。
+- 没有用户自己的选择/偏好时，`tendencies` 为空；不拿日程反推偏好。
 
 ### 6.2 证据门槛
 
@@ -241,31 +284,47 @@ deriveFacts
   - 具体日期、考试安排、假期计划、一次性安排 → 拒绝；
   - 已经做完的事、已经做出的决定（“已经回家”“最后选了工作”）→ 拒绝；
   - 这些留在会话事实里，由 `isDurableSituation` 在合并和启动时过滤。
-- `thinking[].evidenceQuote` 必须能在 `question + 用户消息` 里找到：
+- `tendencies[].evidenceQuote` 必须能在 `question + 用户消息` 里找到：
   - 先做归一化（去标点、空格、大小写）；
   - 完整子串命中，或任意 6 字片段命中（容忍模型截断）；
   - 少于 4 字直接丢弃。
 - 证据句还必须是“选择 / 偏好 / 担心 / 取舍”的表达：
   - 纯日程/考试句、问句、假设句、已完成决定 → 丢弃；
   - 只有 `我选了/我更想/我通常/我担心/我宁愿/取舍/纠结` 这类句子才会通过。
-- 没有证据的自动条目 → `rejected`，不进入观察列表。
-- 手动条目可以没有证据，但 UI 会标注“手动添加，还没有原话证据”，并直接视为已确认。
+- `axis / pole` 必须能在该领域的轴定义里找到；找不到就丢弃该条。
+- 同一会话同一原话不重复计数。
 
-### 6.3 合并
+### 6.3 修正函数
 
-- 文本相似度 ≥ 0.62 视为同一模式；
-- 同一会话同一原话不重复计数；不同会话的相同原话会新增证据；
-- 置信度 = `min(0.95, max(旧, 新) + 0.05)`；
-- 单次证据 → `candidate`，UI 显示为“待验证观察”，不进入画像；
-- 证据 ≥ 2 或用户手动确认 → `confirmed`，才进入画像；
-- 最多保留 30 条，按置信度排序。
+在 `lib/domains.ts` 里，不按固定次数“打到某个标签”，而是时间衰减 + 新证据修正：
 
-### 6.4 总结
+```text
+w_i = exp(-Δt_i / 60天) × strength_i
+score = Σ(w_i × direction_i) / Σ(w_i)
+confidence = 1 - exp(-mass / 1.4)
+```
 
-- 只把**已确认/手动确认**的 `thinking` 给总结模型，不把 `situation` 给它；
-- 没有已确认条目时，`summary` 强制为空，不接受模型根据单次观察写的画像；
-- 生成后再过滤含数字/日期/考试/学校/公司/地点的句子；
-- 过滤空了 → 用已确认条目拼接兜底；没有已确认条目就留空。
+- `direction`：右极 = +1，左极 = -1；
+- `strength`：模型给的 0.2–0.9，明确决定可到 0.7–0.8；
+- 旧证据随时间变轻，最近证据权重更高；
+- 新证据和当前倾向相反、且 |score| > 0.3 时，新证据权重 ×1.4（“惊讶权重”），让倾向更快修正；
+- 至少 2 条证据、且 `mass ≥ 0.9` 才从 `observing` 变成 `formed`；
+- 反向证据让分数明显下降或跨过 0 时，状态变 `shifting`，趋势 `falling/rising`；
+- 最多保留 8 条证据，避免旧证据无限堆积。
+
+### 6.4 在判断里使用
+
+- 推演前用 `detectDomain(question)` 取领域，读 `DomainProfile`；
+- `compose` / `chat` 的提示词收到 `<user_domain_tendency>`：
+  - 注明“这是从过去判断推测的，不是这次的事实”；
+  - 要求和这次选择对照：一致时点明；冲突时提醒“可能是例外，也可能是你在变”；
+  - 不允许用倾向替用户做决定。
+- 结果版本记录 `domainRef`，页脚显示“参考 个人发展 · N 次”。
+- 记忆提取在每次版本提交后异步执行；用户做出最终决定时再执行一次（强证据）。
+
+---
+
+## 7. 对话与版本状态机
 
 ---
 
@@ -369,7 +428,8 @@ deriveFacts
 | `lib/providers.ts` | Key 前缀识别供应商、默认 Base URL / 模型、模型候选 |
 | `lib/pipeline.ts` | 阶段编排、检索、张力兜底、降级 |
 | `lib/date.ts` | 确定性日期推导 |
-| `lib/profile.ts` | 两层画像、证据门槛、合并、总结清洗 |
+| `lib/profile.ts` | 长期背景、证据门槛、旧版画像兼容 |
+| `lib/domains.ts` | 固定 5 类领域、判断维度、时间衰减修正函数、领域提示块 |
 | `lib/parse.ts` | 模型输出清洗与兜底 |
 | `lib/store.ts` | 状态、持久化、动作编排 |
 | `components/` | 纯展示与交互，不拼提示词 |

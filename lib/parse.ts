@@ -359,18 +359,29 @@ export function parseCompose(
 }
 
 export interface MemoryResult {
+  domain: string;
+  domainLabel: string;
+  parentDomain: string | null;
+  domainNote: string;
   situation: Array<{
     text: string;
     kind: "event" | "constraint" | "context";
     validUntil: string | null;
   }>;
+  tendencies: Array<{
+    axis: string;
+    pole: "left" | "right";
+    evidenceQuote: string;
+    confidence: number;
+    text: string;
+  }>;
+  summary: string;
   thinking: Array<{
     text: string;
     category: "tendency" | "value" | "bias" | "avoidance" | "style";
     evidenceQuote: string;
     confidence: number;
   }>;
-  summary: string;
 }
 
 const SITUATION_KINDS = ["event", "constraint", "context"] as const;
@@ -439,8 +450,36 @@ export function parseMemory(data: unknown): MemoryResult {
       ];
     });
 
+  const tendencies = (Array.isArray(raw.tendencies) ? raw.tendencies : [])
+    .slice(0, 5)
+    .flatMap((item) => {
+      const row = record(item);
+      const axis = clampText(row.axis, 40);
+      const evidenceQuote = clampText(row.evidenceQuote, 100);
+      const pole =
+        row.pole === "left" || row.pole === "right"
+          ? (row.pole as "left" | "right")
+          : null;
+      if (!axis || !pole || !evidenceQuote) return [];
+      return [
+        {
+          axis,
+          pole,
+          evidenceQuote,
+          confidence: clampNumber(row.confidence ?? 0.4, 0.2, 0.9),
+          text: clampText(row.text, 120),
+        },
+      ];
+    });
+
+  const parentDomainRaw = clampText(raw.parentDomain, 80);
   return {
+    domain: clampText(raw.domain, 80),
+    domainLabel: clampText(raw.domainLabel, 40),
+    parentDomain: parentDomainRaw || null,
+    domainNote: clampText(raw.domainNote, 160),
     situation,
+    tendencies,
     thinking,
     summary: clampText(raw.summary, 500),
   };

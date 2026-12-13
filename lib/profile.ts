@@ -1,10 +1,15 @@
 import { deriveFacts } from "./facts";
 import type {
+  DomainEvidence,
+  DomainProfile,
+  DomainTendency,
   Fact,
   Profile,
   SituationItem,
   ThinkingCategory,
   ThinkingPattern,
+  TendencyStatus,
+  TendencyTrend,
 } from "./types";
 import {
   bigramSimilarity,
@@ -28,6 +33,7 @@ export function emptyProfile(): Profile {
     situation: [],
     thinking: [],
     summary: "",
+    domains: [],
     updatedAt: null,
   };
 }
@@ -125,6 +131,87 @@ export function sanitizeProfile(value: unknown): Profile {
           .slice(0, 30)
       : [],
     summary: clampText(row.summary, 400),
+    domains: Array.isArray(row.domains)
+      ? row.domains
+          .map(sanitizeDomainProfile)
+          .filter((item): item is DomainProfile => Boolean(item))
+          .slice(0, 12)
+      : [],
+    updatedAt: typeof row.updatedAt === "string" ? row.updatedAt : null,
+  };
+}
+
+function sanitizeDomainEvidence(value: unknown): DomainEvidence | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const quote = clampText(row.quote, 120);
+  if (!quote) return null;
+  return {
+    quote,
+    sessionId: typeof row.sessionId === "string" ? row.sessionId : null,
+    question: clampText(row.question, 120),
+    at: clampText(row.at, 40) || nowIso(),
+    direction: clampNumber(row.direction ?? 0, -1, 1),
+    strength: clampNumber(row.strength ?? 0.45, 0.2, 0.9),
+  };
+}
+
+function sanitizeDomainTendency(value: unknown): DomainTendency | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const axis = clampText(row.axis, 40);
+  const text = clampText(row.text, 160);
+  if (!axis || !text) return null;
+  const status = ["observing", "formed", "shifting", "retired"].includes(
+    String(row.status),
+  )
+    ? (row.status as TendencyStatus)
+    : "observing";
+  const trend = ["rising", "falling", "stable"].includes(String(row.trend))
+    ? (row.trend as TendencyTrend)
+    : "stable";
+  return {
+    axis,
+    text,
+    score: clampNumber(row.score ?? 0, -1, 1),
+    confidence: clampNumber(row.confidence ?? 0, 0, 1),
+    mass: clampNumber(row.mass ?? 0, 0, 50),
+    evidence: Array.isArray(row.evidence)
+      ? row.evidence
+          .map(sanitizeDomainEvidence)
+          .filter((item): item is DomainEvidence => Boolean(item))
+          .slice(-8)
+      : [],
+    status,
+    trend,
+    updatedAt: clampText(row.updatedAt, 40) || nowIso(),
+  };
+}
+
+function sanitizeDomainProfile(value: unknown): DomainProfile | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const key = clampText(row.key, 80);
+  const label = clampText(row.label, 40);
+  if (!key || !label) return null;
+  return {
+    key,
+    label,
+    parentKey: typeof row.parentKey === "string" ? row.parentKey : null,
+    summary: clampText(row.summary, 500),
+    tendencies: Array.isArray(row.tendencies)
+      ? row.tendencies
+          .map(sanitizeDomainTendency)
+          .filter((item): item is DomainTendency => Boolean(item))
+          .slice(0, 8)
+      : [],
+    sessions: Array.isArray(row.sessions)
+      ? row.sessions
+          .map((item) => clampText(item, 80))
+          .filter(Boolean)
+          .slice(0, 100)
+      : [],
+    sampleCount: clampNumber(row.sampleCount ?? 0, 0, 10_000),
     updatedAt: typeof row.updatedAt === "string" ? row.updatedAt : null,
   };
 }

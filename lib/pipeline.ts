@@ -8,10 +8,15 @@ import {
   type RetrievedAngle,
 } from "./angles";
 import { ensureCoreBlocks, sanitizeBlocks } from "./blocks";
+import {
+  detectDomain,
+  domainTendencyLines,
+  findDomainProfile,
+} from "./domains";
 import { deriveFacts, mergeFacts } from "./facts";
 import { callStage } from "./llm";
 import type { ComposeResult } from "./parse";
-import { situationLines, thinkingLines } from "./profile";
+import { situationLines } from "./profile";
 import { resolveTier, stagesFor, type StageDef } from "./stages";
 import type {
   Angle,
@@ -19,6 +24,7 @@ import type {
   Argument,
   BiasDiagnosis,
   Block,
+  DomainProfile,
   Fact,
   FactsRecap,
   Profile,
@@ -196,11 +202,14 @@ export async function runPipeline(
   };
 
   const derived = deriveFacts(question, input.facts);
+  const domainKey = detectDomain(question);
+  const domainProfile = findDomainProfile(profile, domainKey);
+  const domainPayload = domainToPayload(domainProfile);
   const factTexts = input.facts
     .filter((fact) => !fact.computed)
     .map((fact) => fact.text);
   const situation = situationLines(profile, 6);
-  const thinking = thinkingLines(profile, 6);
+  const thinking = domainTendencyLines(domainProfile, 4);
   const candidateQuery = [
     question,
     ...factTexts,
@@ -367,6 +376,7 @@ export async function runPipeline(
         thinking,
         scene,
         mode: tier === "lite" ? "lite" : "full",
+        domain: domainPayload,
       }, { signal });
       return response.data;
     });
@@ -433,11 +443,37 @@ export async function runPipeline(
     },
     mode: tier === "lite" ? "lite" : "full",
     degraded,
+    domainRef:
+      domainProfile.sampleCount > 0 || domainProfile.tendencies.length > 0
+        ? {
+            key: domainProfile.key,
+            label: domainProfile.label,
+            summary: domainProfile.summary,
+            sampleCount: domainProfile.sampleCount,
+          }
+        : undefined,
   };
 }
 
-function cleanSelections(value: Selection[]): Selection[] {
-  const seen = new Set<string>();
+function domainToPayload(domain: DomainProfile) {
+  return {
+    key: domain.key,
+    label: domain.label,
+    summary: domain.summary,
+    sampleCount: domain.sampleCount,
+    tendencies: domain.tendencies
+      .filter((tendency) => tendency.status !== "retired")
+      .slice(0, 4)
+      .map((tendency) => ({
+        text: tendency.text,
+        confidence: tendency.confidence,
+        status: tendency.status,
+        trend: tendency.trend,
+      })),
+  };
+}
+
+function cleanSelections(value: Selection[]): Selection[] {  const seen = new Set<string>();
   return value.slice(0, 4).flatMap((selection) => {
     const modelId = clampText(selection.modelId, 80);
     if (!modelId || seen.has(modelId)) return [];

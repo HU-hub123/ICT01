@@ -180,6 +180,12 @@ export interface Version {
   modelMeta: { model: string; host: string; tier?: CapabilityTier };
   mode: "full" | "lite";
   degraded?: boolean;
+  domainRef?: {
+    key: string;
+    label: string;
+    summary: string;
+    sampleCount: number;
+  };
 }
 
 export type ChatType = "user" | "bot" | "sys" | "progress" | "error";
@@ -227,6 +233,7 @@ export interface Session {
   createdAt: string;
   updatedAt: string;
   scene: Scene;
+  domain: string;
   facts: Fact[];
   chat: ChatMessage[];
   versions: Version[];
@@ -272,6 +279,42 @@ export interface Profile {
   situation: SituationItem[];
   thinking: ThinkingPattern[];
   summary: string;
+  domains: DomainProfile[];
+  updatedAt: string | null;
+}
+
+export type TendencyStatus = "observing" | "formed" | "shifting" | "retired";
+export type TendencyTrend = "rising" | "falling" | "stable";
+
+export interface DomainEvidence {
+  quote: string;
+  sessionId: string | null;
+  question: string;
+  at: string;
+  direction: number;
+  strength: number;
+}
+
+export interface DomainTendency {
+  axis: string;
+  text: string;
+  score: number;
+  confidence: number;
+  mass: number;
+  evidence: DomainEvidence[];
+  status: TendencyStatus;
+  trend: TendencyTrend;
+  updatedAt: string;
+}
+
+export interface DomainProfile {
+  key: string;
+  label: string;
+  parentKey: string | null;
+  summary: string;
+  tendencies: DomainTendency[];
+  sessions: string[];
+  sampleCount: number;
   updatedAt: string | null;
 }
 
