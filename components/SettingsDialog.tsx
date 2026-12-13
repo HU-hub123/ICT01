@@ -354,7 +354,7 @@ export function SettingsDialog() {
                 className="input"
                 type="password"
                 value={draft.apiKey}
-                placeholder="粘贴 Key，接口和模型会自动识别"
+                placeholder="只填 Key 即可；接口和模型会自动识别"
                 autoFocus
                 onChange={(event) => handleKeyChange(event.target.value)}
               />
@@ -362,7 +362,7 @@ export function SettingsDialog() {
 
             <div className="row" style={{ alignItems: "flex-end", gap: 10 }}>
               <label className="field" style={{ flex: "0 0 170px", margin: 0 }}>
-                <span className="field-label">接口</span>
+                <span className="field-label">接口（自动）</span>
                 <select
                   className="select"
                   value={draft.providerId}

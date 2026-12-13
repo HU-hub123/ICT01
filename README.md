@@ -84,7 +84,7 @@ npm start
 - 点 **“获取模型”** 会向该接口请求模型列表，并自动选中一个可用模型；
 - 名称可选；Base URL 和能力档位收在 **“高级设置”** 里，通常不用动。
 
-![模型接口设置](docs/assets/settings-models.png)
+![模型接口设置](docs/assets/settings.png)
 
 DeepSeek 这类允许浏览器直连的接口，理论上也可以纯前端调用；但本仓库统一走 `/api/llm` 服务端代理，原因是：
 
