@@ -6,6 +6,7 @@ import {
   domainPromptBlock,
   emptyDomainProfile,
   findDomainProfile,
+  lockSessionDomain,
   mergeTendencies,
   resolveDomainKey,
 } from "@/lib/domains";
@@ -21,6 +22,18 @@ describe("领域倾向拟合", () => {
     expect(detectDomain("元旦要不要回家")).toBe("relationship");
     expect(detectDomain("预算 5 万，买不买")).toBe("money");
     expect(detectDomain("完全不知道的问题")).toBe("other");
+  });
+
+  it("领域一旦落在固定类，就不会被第二次记忆改写", () => {
+    const question =
+      "12.31 放四天假，1.11 考 C 语言，1.15 考高数，元旦要不要回家？";
+    expect(detectDomain(question)).toBe("relationship");
+    expect(lockSessionDomain("relationship", "development", null)).toBe(
+      "relationship",
+    );
+    expect(lockSessionDomain("other", "development", null)).toBe(
+      "development",
+    );
   });
 
   it("第一次是观察中，重复一致后形成倾向", () => {

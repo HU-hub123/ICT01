@@ -6,6 +6,7 @@ import {
   findDomainProfile,
   getAxis,
   getDomainDef,
+  lockSessionDomain,
   mergeTendencies,
   resolveDomainKey,
 } from "./domains";
@@ -873,6 +874,16 @@ export class Store {
     }));
   }
 
+  dropDomain(key: string): void {
+    this.set((state) => ({
+      ...state,
+      profile: {
+        ...state.profile,
+        domains: state.profile.domains.filter((domain) => domain.key !== key),
+      },
+    }));
+  }
+
   setSummary(text: string): void {
     this.set((state) => ({
       ...state,
@@ -1479,6 +1490,7 @@ export class Store {
           question: session.question,
           facts: factsOverride || session.facts,
           sessionId: session.id,
+          domain: session.domain,
           parentVersionId: baseVersion?.id || null,
           versionIndex: (session.versions.at(-1)?.index || 0) + 1,
           trigger,
@@ -1708,7 +1720,8 @@ export class Store {
         decision,
       });
 
-      const resolvedKey = resolveDomainKey(
+      const resolvedKey = lockSessionDomain(
+        session.domain,
         data.domain || domainKey,
         data.parentDomain,
       );
@@ -1774,7 +1787,7 @@ export class Store {
         profile: { ...nextProfile, updatedAt: nowIso() },
       }));
 
-      if (resolvedKey !== oldDomain || data.domainNote) {
+      if (resolvedKey !== oldDomain) {
         const note =
           data.domainNote ||
           (data.parentDomain

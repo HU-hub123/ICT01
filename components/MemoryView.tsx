@@ -147,6 +147,7 @@ export function MemoryView() {
 }
 
 function DomainCard({ domain }: { domain: DomainProfile }) {
+  const { store } = useApp();
   const def = getDomainDef(domain.key);
   const tendencies = [...domain.tendencies]
     .filter((tendency) => tendency.status !== "retired")
@@ -190,6 +191,17 @@ function DomainCard({ domain }: { domain: DomainProfile }) {
         <span className={`chip ${status === "最近在变化" ? "warn" : status === "已形成" ? "ok" : ""}`}>
           {status}
         </span>
+        <button
+          type="button"
+          className="btn sm quiet danger"
+          onClick={() => {
+            if (window.confirm(`删除「${domain.label}」这个领域的全部倾向？`)) {
+              store.dropDomain(domain.key);
+            }
+          }}
+        >
+          删除
+        </button>
       </div>
 
       {summary ? (

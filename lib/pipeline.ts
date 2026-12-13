@@ -50,6 +50,7 @@ export interface PipelineInput {
   question: string;
   facts: Fact[];
   sessionId: string;
+  domain?: string;
   parentVersionId: string | null;
   versionIndex: number;
   trigger: Version["trigger"];
@@ -202,7 +203,7 @@ export async function runPipeline(
   };
 
   const derived = deriveFacts(question, input.facts);
-  const domainKey = detectDomain(question);
+  const domainKey = input.domain || detectDomain(question);
   const domainProfile = findDomainProfile(profile, domainKey);
   const domainPayload = domainToPayload(domainProfile);
   const factTexts = input.facts

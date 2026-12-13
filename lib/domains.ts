@@ -552,6 +552,21 @@ export function resolveDomainKey(
   return customDomainKey(domain || "其他");
 }
 
+/**
+ * 领域在会话开场就锁定：
+ * 已经判断成固定类的，不再因为模型第二次看走眼而改写；
+ * 只有初始是“其他”时，才接受记忆阶段的补分类。
+ */
+export function lockSessionDomain(
+  sessionDomain: string | null | undefined,
+  memoryDomain: string | null | undefined,
+  parentDomain: string | null,
+): string {
+  const current = String(sessionDomain || "").trim();
+  if (current && current !== "other") return current;
+  return resolveDomainKey(String(memoryDomain || "other"), parentDomain);
+}
+
 export function domainSimilarity(a: string, b: string): number {
   return bigramSimilarity(a, b);
 }

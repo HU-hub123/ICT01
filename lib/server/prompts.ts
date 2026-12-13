@@ -420,6 +420,7 @@ ${
 - other 其他
 
 如果这次问题确实不属于以上五类，可以给一个新领域名；但如果新领域只是固定类的细分，请把 domain 写成固定类的 key，并在 domainNote 里说明“「X」更像「Y」，已归到 Y 类”。不要为了显得细就随便造新类。
+如果【这次初步判断的领域】不是 other，优先沿用；只有明显不属于那个领域时才改，并在 domainNote 里说明为什么改。
 
 第二步：只记录用户自己表达的选择、取舍、担心、价值排序。
 - 每条 tendency 必须带 axis / pole / evidenceQuote / confidence / text。
