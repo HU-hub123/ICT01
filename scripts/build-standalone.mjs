@@ -70,7 +70,7 @@ const html = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light" />
 <meta name="description" content="认知脚手架分享版：把一次判断摊成可检查、可复盘的结构。单文件 HTML，数据只存在本机浏览器。" />
-<title>认知脚手架 · 分享版</title>
+<title>认知脚手架 · 把判断摊开成结构</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234d6bfe'/%3E%3Cpath d='M9 21V11h6a4 4 0 0 1 0 8H9' stroke='white' stroke-width='2.4' fill='none'/%3E%3C/svg%3E" />
 <style>${style}</style>
 </head>
@@ -83,6 +83,7 @@ const html = `<!doctype html>
 
 const target = path.join(outDir, "认知脚手架-分享版.html");
 fs.writeFileSync(target, html, "utf8");
+fs.writeFileSync(path.join(outDir, "认知脚手架-分享版-v1.0.html"), html, "utf8");
 fs.writeFileSync(path.join(outDir, "index.html"), html, "utf8");
 console.log(
   `share build: ${target} (${(Buffer.byteLength(html) / 1024).toFixed(1)} KB)`,
