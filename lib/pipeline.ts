@@ -14,7 +14,7 @@ import {
   findDomainProfile,
 } from "./domains";
 import { deriveFacts, mergeFacts } from "./facts";
-import { callStage } from "./llm";
+import { callStage } from "@/lib/llm";
 import type { ComposeResult } from "./parse";
 import { situationLines } from "./profile";
 import { resolveTier, stagesFor, type StageDef } from "./stages";

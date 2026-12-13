@@ -358,8 +358,7 @@ export interface TurnState {
   text: string;
 }
 
-export interface AppState {
-  ready: boolean;
+export interface AppState {  ready: boolean;
   view: View;
   apiProfiles: ApiProfile[];
   activeProfileId: string | null;
@@ -388,3 +387,10 @@ export interface AppState {
     notice: { id: string; text: string } | null;
   };
 }
+
+declare global {
+  interface Window {
+    __SCAFFOLD_STANDALONE__?: boolean;
+  }
+}
+

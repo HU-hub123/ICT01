@@ -11,7 +11,7 @@ import {
   resolveDomainKey,
 } from "./domains";
 import { makeFact, mergeFacts, sanitizeFacts, sanitizeKind } from "./facts";
-import { callStage, streamChat, testConnection, ClientLLMError } from "./llm";
+import { callStage, streamChat, testConnection, ClientLLMError } from "@/lib/llm";
 import { migrateLegacy } from "./migration";
 import type { JudgeResult, MemoryResult } from "./parse";
 import { runPipeline } from "./pipeline";

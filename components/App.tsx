@@ -44,7 +44,13 @@ export function App() {
             className="brand brand-btn"
             onClick={() => store.setView("judge")}
           >
-            认知脚手架<span className="ver-tag">v1.0</span>
+            认知脚手架
+            <span className="ver-tag">
+              {typeof window !== "undefined" &&
+              window.__SCAFFOLD_STANDALONE__
+                ? "分享版"
+                : "v1.0"}
+            </span>
           </button>
           <nav className="nav" aria-label="主导航">
             {NAV.map((item) => (

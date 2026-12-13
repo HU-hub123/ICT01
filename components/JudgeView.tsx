@@ -139,7 +139,7 @@ function ChatPanel() {
           <div className="thread-hero">
             <h1>你现在在犹豫什么？</h1>
             <p className="page-sub" style={{ marginBottom: 16 }}>
-              说一句就行。我会先把已知和待补分开，再从几个会打架的角度看一遍。
+              说一句就行。我会先把已知和待补分开，再把真正拉扯你的地方摊开。
             </p>
             <div className="examples">
               {EXAMPLES.map((example) => (

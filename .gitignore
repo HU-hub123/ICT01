@@ -15,3 +15,6 @@ prompts.local/
 
 *.tsbuildinfo
 
+
+dist-share/
+

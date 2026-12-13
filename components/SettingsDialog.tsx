@@ -256,6 +256,11 @@ export function SettingsDialog() {
           <p className="mut-sm" style={{ marginTop: 4 }}>
             Key 只存在这台设备的浏览器里，不会上传到我们的服务器。
           </p>
+          {typeof window !== "undefined" && window.__SCAFFOLD_STANDALONE__ ? (
+            <p className="mut-sm">
+              分享版：浏览器直接请求你填的接口；少数不允许跨域（CORS）的接口会连不上。
+            </p>
+          ) : null}
         </div>
         <button
           type="button"
