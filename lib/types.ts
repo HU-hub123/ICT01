@@ -335,7 +335,12 @@ export interface ApiProfile {
 export interface LedgerStats {
   total: number;
   reviewed: number;
-  rate: string;
+  openAssumptions: number;
+  pendingAssumptions: Array<{
+    sessionId: string;
+    question: string;
+    text: string;
+  }>;
   topAngles: Array<{ id: string; name: string; count: number }>;
   lessons: Array<{ at: string; lesson: string }>;
   topBiases: Array<{ id: string; name: string; count: number }>;

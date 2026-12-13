@@ -156,7 +156,7 @@ export function ReviewDialog({ sessionId }: { sessionId: string }) {
           取消
         </button>
         <span className="mut-sm">
-          {hasContent ? "保存后会更新推翻率" : "可以先只点假设，之后再补结果"}
+          {hasContent ? "保存后会进复盘汇总" : "可以先只点假设，之后再补结果"}
         </span>
       </div>
     </Modal>

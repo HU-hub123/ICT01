@@ -46,8 +46,8 @@ export function LedgerView() {
             <b>{stats.reviewed}</b>
           </div>
           <div className="stat">
-            <span>假设推翻率</span>
-            <b>{stats.rate}</b>
+            <span>待验证假设</span>
+            <b>{stats.openAssumptions}</b>
           </div>
         </div>
 
@@ -109,6 +109,26 @@ export function LedgerView() {
           </>
         ) : (
           <div className="card-grid" style={{ alignItems: "start" }}>
+            <div className="panel">
+              <h3 className="section-title" style={{ marginBottom: 8 }}>
+                还没验证的假设
+              </h3>
+              {stats.pendingAssumptions.length ? (
+                stats.pendingAssumptions.map((item) => (
+                  <button
+                    type="button"
+                    className="pending-assumption"
+                    key={`${item.sessionId}-${item.text}`}
+                    onClick={() => store.openSession(item.sessionId)}
+                  >
+                    <span>{item.text}</span>
+                    <span className="mut-sm">{item.question}</span>
+                  </button>
+                ))
+              ) : (
+                <p className="mut">没有待验证的假设。复盘时点一下，或者让它先留着。</p>
+              )}
+            </div>
             <div className="panel">
               <h3 className="section-title" style={{ marginBottom: 8 }}>
                 最常出现的思维陷阱

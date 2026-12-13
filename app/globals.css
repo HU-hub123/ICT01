@@ -2615,3 +2615,20 @@ body { line-height: 1.7; }
   line-height: 1.8;
   white-space: pre-wrap;
 }
+
+/* ===== pending assumptions ===== */
+.pending-assumption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px dashed var(--line);
+  background: transparent;
+  color: var(--ink-2);
+  text-align: left;
+  cursor: pointer;
+}
+.pending-assumption:hover { color: var(--brand); }
+.pending-assumption:last-child { border-bottom: 0; }

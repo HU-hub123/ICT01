@@ -185,19 +185,27 @@ export function trashList(state: AppState): Session[] {
 export function computeLedgerStats(sessions: Session[]): LedgerStats {
   const list = sessions.filter((session) => !session.deletedAt);
   const reviewed = list.filter((session) => session.review);
-  let overturned = 0;
-  let confirmed = 0;
+  const pendingAssumptions: LedgerStats["pendingAssumptions"] = [];
   const angleCount = new Map<string, number>();
   const angleName = new Map<string, string>();
   const biasCount = new Map<string, number>();
   const biasName = new Map<string, string>();
 
   for (const session of list) {
-    for (const assumption of session.review?.assumptions || []) {
-      if (assumption.verdict === "overturned") overturned++;
-      if (assumption.verdict === "confirmed") confirmed++;
-    }
     const version = latestVersion(session);
+    for (const assumption of version?.spine.assumptions || []) {
+      const verdict = session.review?.assumptions.find(
+        (item) => item.text === assumption.text,
+      )?.verdict;
+      if (!verdict || verdict === "unverified") {
+        pendingAssumptions.push({
+          sessionId: session.id,
+          question:
+            version?.factsRecap.coreJudgment || session.title || "这次判断",
+          text: assumption.text,
+        });
+      }
+    }
     for (const selection of version?.selections || []) {
       angleCount.set(
         selection.modelId,
@@ -213,13 +221,11 @@ export function computeLedgerStats(sessions: Session[]): LedgerStats {
     }
   }
 
-  const total = overturned + confirmed;
-  const rate = total ? `${Math.round((overturned / total) * 100)}%` : "—";
-
   return {
     total: list.length,
     reviewed: reviewed.length,
-    rate,
+    openAssumptions: pendingAssumptions.length,
+    pendingAssumptions: pendingAssumptions.slice(0, 5),
     topAngles: [...angleCount.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5)
