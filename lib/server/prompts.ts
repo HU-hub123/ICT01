@@ -236,28 +236,28 @@ function composePrompt(payload: Payload): StageMessages {
 【事实收口】
 ${factsBlock(payload)}
 
-【逐个角度的推演】
+【内部的交叉检查】（只用来防止单一论证，不要把下面这些视角逐条搬到结果里）
 ${argumentsBlock(payload)}${profileBlock(payload)}
 
 要求：
-- 先找出真正打架的那两条，再给判断。
+- 不要输出 angles 块，也不要在正文里提“角度”“模型”“效应名”这些词，更不要逐条列“从 X 角度看”。
+- 先找出这件事里真正互相拉扯的两三股力量，再用自己的话给判断。读者应该看到的是“你在纠结什么”，而不是“套了哪些模型”。
 - 判断要能被证伪：写清什么情况算它错了。
 - “最可能错在哪”要具体到能验证，不写“可能存在偏差”。
 - 开放式问题（怎么办 / 怎么定义 / 怎么调整，而不是在给定选项里挑）才给 branches，3-4 个方向，每个写清怎么做、代价是什么，再结合背景推测他最可能先试哪个；封闭式问题（二选一、买不买、去不去）写 {"open":false}。
 - 不要复述前几步已经说过的内容。
-- bias：从这次用到的“偏差检查”类角度里，挑 1-2 个最贴的，点名“你可能正处在 XX 效应里”。evidence 必须引用用户这次的原话（可截断），manifestation 写这种效应在这次的常见表现，question 给一句能让他停一下的反问。没有贴的就不写。
-- blocks 4-8 个，按问题的实际形状排，不要每次套同一套顺序；必须有一个 tone="risk" 的 callout；至少一处 quote 引用用户原话。
-- 可用块：lead（自动）、facts（自动）、angles（自动）、bias（自动）、checkpoints（自动）、action（自动）、branch（自动）、text{title?,body}、points{title?,items:[{title,body,layer?}]}、compare{title?,columns,rows}、table{title?,head,rows}、chain{title?,steps}、quote{text,note?}、callout{tone,title,body}、list{title?,items}。
+- bias：只在确实贴切时写 1-2 条，点名“你可能正处在 XX 效应里”。evidence 必须引用用户这次的原话（可截断），manifestation 写这种效应在这次的常见表现，question 给一句能让他停一下的反问；不贴切就返回空数组。
+- blocks 3-6 个，按问题的实际形状排，不要每次套同一套顺序；必须有 lead、facts、一个 tone="risk" 的 callout、action；其余从 text / points / compare / chain / quote / table / list 里按需要选。如果两股力量确实冲突，用 compare 或 points 自然写出来，不要用“角度”这个词。
 - ${
       lite
-        ? "这次用小模型：blocks 控制在 3-5 个，优先 lead / facts / angles / callout / action；compare 和 table 只在确实需要时用。"
-        : "blocks 4-8 个，可以用 compare / chain 把分歧摆清楚。"
+        ? "这次用小模型：blocks 控制在 3-4 个，优先 lead / facts / callout / action；compare 和 table 只在确实需要时用。"
+        : "blocks 3-6 个；不要为了凑结构而加块。"
     }
 - spine.judgment 不超过 50 字；assumptions 最多 3 条，每条给 test；checkpoints 最多 3 条，每条写 hypothesis / confirm / refute；action 写 do / stop / watch。${jsonContract(
-      '{"structure":"compare|diagnose|tradeoff|forecast|postmortem|open","spine":{"judgment":"...","assumptions":[{"text":"...","test":"..."}],"checkpoints":[{"hypothesis":"...","confirm":"...","refute":"..."}],"action":{"do":"...","stop":"...","watch":"..."}},"branches":{"open":false,"leaning":"","why":"","options":[{"label":"...","how":"...","risk":"..."}]},"bias":[{"angleId":"...","evidence":"...","manifestation":"...","question":"...","confidence":0.6}],"blocks":[{"type":"lead"}]}',
+      '{"structure":"compare|diagnose|tradeoff|forecast|postmortem|open","spine":{"judgment":"...","assumptions":[{"text":"...","test":"..."}],"checkpoints":[{"hypothesis":"...","confirm":"...","refute":"..."}],"action":{"do":"...","stop":"...","watch":"..."}},"branches":{"open":false,"leaning":"","why":"","options":[{"label":"...","how":"...","risk":"..."}]},"bias":[{"angleId":"...","evidence":"...","manifestation":"...","question":"...","confidence":0.6}],"blocks":[{"type":"lead"},{"type":"facts"},{"type":"callout","tone":"risk","title":"...","body":"..."},{"type":"action"}]}',
     )}`,
-    temperature: 0.35,
-    maxTokens: lite ? 2800 : 3600,
+    temperature: 0.4,
+    maxTokens: lite ? 2600 : 3400,
   };
 }
 
@@ -369,15 +369,20 @@ function memoryPrompt(payload: Payload): StageMessages {
   return {
     system: `你维护一份关于这个人的两层记录。只输出 JSON。
 
-第一层 situation（当前处境）：会过期的事实。
-- 考试、项目节点、短期约束、临时安排放这里。
-- 必须给 validUntil（YYYY-MM-DD）：考试给考试当天，项目节点给节点日期；真的不确定才写 null。
-- 不要写长期不变的性格判断。
+第一层 situation（当前处境）：长期稳定的背景。
+- 只写“在哪、在做什么、长期约束、身份”这类短期内不会变的事。
+- 不要写具体日期、考试安排、假期计划、一次性的安排；
+- 不要写已经做完的事、已经做出的决定（比如“已经回家”“最后选了工作”）；
+- 不要写“用户……”开头的句子。
+- validUntil 对这类长期背景通常写 null。
 
 第二层 thinking（思维画像）：稳定的判断方式，不是事实。
 - 只写“在……情况下倾向于……”这种可复用的模式：价值排序、风险偏好、回避方式、常见偏差、做决定的速度。
+- 只有用户明确表达“选择 / 取舍 / 担心 / 更在意 / 通常怎么做”时，才写 thinking。
 - 每条必须带 evidenceQuote，且必须是用户这次原话里的一段（至少 4 个字）；找不到原话就不要写。
-- confidence 0-1：单次证据 0.3-0.5，多次重复才给 0.6-0.8。
+- 如果这次只有日程、考试时间、地点、金额，没有用户的选择或偏好表达，thinking 返回空数组。
+- 不要从日程反推偏好。反例：用户只说“1.11 考 C 语言、1.15 考高数”，不能推出“倾向于把决策焦点放在假期之后可用于复习的时间上”。
+- confidence 0-1：单次证据 0.2-0.4；不要写成 0.8，单次不配叫稳定画像。
 
 不要写：
 - 一次性的日期、数字、考试科目、地点、人名、公司名
@@ -386,7 +391,7 @@ function memoryPrompt(payload: Payload): StageMessages {
 - 已经在【已有记录】里的内容
 - 从对话里猜出来的心理状态（“他可能有点焦虑”）
 
-summary：只根据 thinking 写 2-4 句画像，第三人称；不要出现任何日期、数字、考试、地点；不要写“重视效率”这种谁都能套的空话，不要评价，不要建议。`,
+summary：只有当 thinking 非空时才写 2-4 句画像，第三人称；不要出现任何日期、数字、考试、地点；不要写“重视效率”这种谁都能套的空话，不要评价，不要建议。thinking 为空时，summary 也返回空字符串。`,
     user: `<user_question>\n${str(payload.question, 8000)}\n</user_question>
 
 【这次判断】
@@ -405,7 +410,7 @@ ${lines(payload.existingSituation) || "（无）"}
 ${lines(payload.existingThinking) || "（无）"}
 
 输出 JSON：
-{"situation":[{"text":"...","kind":"event|constraint|context","validUntil":"YYYY-MM-DD 或 null"}],"thinking":[{"text":"在……时倾向于……","category":"tendency|value|bias|avoidance|style","evidenceQuote":"用户原话片段","confidence":0.4}],"summary":"..."}`,
+{"situation":[{"text":"在绵阳上大学，家在简阳","kind":"context","validUntil":null}],"thinking":[{"text":"在时间冲突时倾向于先保住确定性任务","category":"tendency","evidenceQuote":"我每次都先想最坏情况","confidence":0.3}],"summary":""}`,
     temperature: 0.2,
     maxTokens: 1000,
   };

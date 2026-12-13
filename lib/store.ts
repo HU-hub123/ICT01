@@ -8,10 +8,10 @@ import {
   applyMemory,
   emptyProfile,
   expireSituation,
+  isConfirmedPattern,
+  isDurableSituation,
   sanitizeProfile,
   sanitizeSummary,
-  sanitizeThinking,
-  thinkingLines,
 } from "./profile";
 import { sanitizeSession } from "./session";
 import { resolveTier, stagesFor } from "./stages";
@@ -735,7 +735,7 @@ export class Store {
       ...state,
       customAngles: [...state.customAngles, angle],
     }));
-    this.warn(`已加进角度库：${ROLE_LABELS[angle.role]}`);
+    this.warn(`已加进模型库：${ROLE_LABELS[angle.role]}`);
   }
 
   removeAngle(id: string): void {
@@ -756,6 +756,10 @@ export class Store {
   addSituation(text: string, validUntil: string | null): void {
     const clean = clampText(text, 120);
     if (!clean) return;
+    if (!isDurableSituation(clean)) {
+      this.warn("具体日期、考试安排或已经做完的事，写在这次判断里就好，不用放进长期处境。");
+      return;
+    }
     const result = applyMemory({
       profile: this.state.profile,
       question: "",
@@ -771,6 +775,10 @@ export class Store {
       thinking: [],
       summary: "",
     });
+    if (!result.addedSituation) {
+      this.warn("这条已经记过了，或者更像一次性的安排。");
+      return;
+    }
     this.setProfile(result.profile);
     this.warn("已加进当前处境");
   }
@@ -809,7 +817,7 @@ export class Store {
       category,
       confidence: 0.6,
       evidence: [],
-      status: "candidate",
+      status: "confirmed",
       createdAt: now,
       updatedAt: now,
       userEdited: true,
@@ -835,6 +843,7 @@ export class Store {
                 ...item,
                 ...patch,
                 userEdited: true,
+                status: "confirmed",
                 updatedAt: nowIso(),
               }
             : item,
@@ -873,10 +882,10 @@ export class Store {
     }
     const current = this.state.profile;
     const thinking = current.thinking
-      .filter((item) => item.status !== "retired")
+      .filter((item) => item.status !== "retired" && isConfirmedPattern(item))
       .map((item) => item.text);
     if (!thinking.length) {
-      this.warn("还没有思维画像，先聊几次或手动加一条");
+      this.warn("还没有足够证据形成画像；多聊几次，或手动加一条。");
       return;
     }
     try {
@@ -1016,7 +1025,19 @@ export class Store {
         return;
       }
       const choice = decision.choice || text.slice(0, 30);
-      this.addSituation(`已决定：${choice}`, null);
+      // 决定属于这次判断的事实，不是长期背景，不写进画像。
+      const decisionFact = makeFact({
+        text: `已决定：${choice}`,
+        kind: "fact",
+        source: "chat",
+        messageId: userMessage.id,
+      });
+      if (decisionFact) {
+        this.updateSession(session.id, (item) => ({
+          ...item,
+          facts: mergeFacts(item.facts, [decisionFact]),
+        }));
+      }
       this.appendChat(session.id, {
         id: uid("m"),
         type: "sys",
@@ -1617,7 +1638,7 @@ export class Store {
       const added = result.addedSituation + result.addedThinking;
       if (added > 0) {
         this.warn(
-          `记下 ${result.addedSituation} 条处境、${result.addedThinking} 条画像`,
+          `记下 ${result.addedSituation} 条处境、${result.addedThinking} 条观察`,
         );
       }
     } catch {

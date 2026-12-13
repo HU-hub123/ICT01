@@ -76,7 +76,7 @@ describe("契约解析与兜底", () => {
     const types = composed.blocks.map((block) => block.type);
     expect(types).toContain("lead");
     expect(types).toContain("facts");
-    expect(types).toContain("angles");
+    expect(types).not.toContain("angles");
     expect(types).toContain("callout");
     expect(composed.biasDiagnoses.length).toBeGreaterThan(0);
   });

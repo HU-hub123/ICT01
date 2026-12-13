@@ -16,7 +16,6 @@ import {
   viewedVersion,
 } from "@/lib/store";
 import type {
-  Argument,
   BiasDiagnosis,
   Block,
   ChatMessage,
@@ -730,48 +729,9 @@ function BlockView({ block, version }: { block: Block; version: Version }) {
       );
     }
 
-    case "angles": {
-      const argumentsById = new Map<string, Argument>(
-        (version.arguments || []).map((argument) => [
-          argument.modelId,
-          argument,
-        ]),
-      );
-      return (
-        <section className="section">
-          <div className="section-head">
-            <h2 className="section-title">看问题的角度</h2>
-            <span className="section-note">
-              {block.note || `${version.selections.length} 个`}
-            </span>
-          </div>
-          {version.selections.map((selection) => {
-            const argument = argumentsById.get(selection.modelId);
-            const name = selection.modelSnapshot?.name || selection.modelId;
-            const plain = selection.modelSnapshot?.plain || "";
-            return (
-              <div className="angle" key={selection.modelId}>
-                <p>
-                  <b>{name}</b>
-                  {plain ? `：${plain}` : ""}
-                </p>
-                <p className="meta">
-                  {selection.source === "invented" ? (
-                    <span className="chip">临时的</span>
-                  ) : null}
-                  {selection.reason
-                    ? `在这里负责：${selection.reason}`
-                    : "这次用来交叉检查"}
-                </p>
-                {argument?.failsWhen ? (
-                  <p className="meta">什么时候不成立：{argument.failsWhen}</p>
-                ) : null}
-              </div>
-            );
-          })}
-        </section>
-      );
-    }
+    case "angles":
+      // 旧版本数据里可能还有 angles 块，新结果不再渲染。
+      return null;
 
     case "bias":
       return <BiasSection version={version} note={block.note} />;

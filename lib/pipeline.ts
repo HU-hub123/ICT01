@@ -108,10 +108,6 @@ function fallbackCompose(
     { type: "lead" },
     { type: "facts" },
     {
-      type: "angles",
-      note: "综合这一步没跑通，先把这次用到的角度留下",
-    },
-    {
       type: "callout",
       tone: "risk",
       title: "这一版只能当草稿",
@@ -381,12 +377,14 @@ export async function runPipeline(
   }
 
   const finalFacts = mergeFacts(input.facts, derived.facts);
-  let finalBlocks = ensureCoreBlocks(sanitizeBlocks(composed.blocks));
+  let finalBlocks = ensureCoreBlocks(sanitizeBlocks(composed.blocks)).filter(
+    (block) => block.type !== "angles",
+  );
   if (
     composed.biasDiagnoses.length > 0 &&
     !finalBlocks.some((block) => block.type === "bias")
   ) {
-    const at = finalBlocks.findIndex((block) => block.type === "angles");
+    const at = finalBlocks.findIndex((block) => block.type === "facts");
     finalBlocks.splice(at >= 0 ? at + 1 : 1, 0, { type: "bias" });
   }
   const today = new Date().toISOString().slice(0, 10);

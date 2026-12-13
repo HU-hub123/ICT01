@@ -53,9 +53,9 @@ export function AngleLibraryView() {
       <div className="page-in">
         <div className="page-head">
           <div>
-            <h1 className="page-title">角度库</h1>
+            <h1 className="page-title">思维模型库</h1>
             <p className="page-sub">
-              {angles.length} 个看问题的角度，按 7 类认知操作组织。推演时只会挑 2-4 个。
+              {angles.length} 个内部检查用的思维模型。结果只呈现真正的分歧，不会逐条列角度。
             </p>
           </div>
         </div>
@@ -100,7 +100,7 @@ export function AngleLibraryView() {
         </div>
 
         <details className="panel adv">
-          <summary>加一个自己的角度</summary>
+          <summary>加一个自己的模型</summary>
           <div className="stack" style={{ marginTop: 12 }}>
             <div className="row" style={{ alignItems: "flex-end" }}>
               <label className="field" style={{ flex: 1, margin: 0, minWidth: 180 }}>
@@ -170,9 +170,9 @@ export function AngleLibraryView() {
                   setTags("");
                 }}
               >
-                存进角度库
+                存进模型库
               </button>
-              <span className="mut-sm">自定义角度会参与检索和选择。</span>
+              <span className="mut-sm">自定义模型会参与检索和选择。</span>
             </div>
           </div>
         </details>
@@ -224,7 +224,7 @@ export function AngleLibraryView() {
                       </p>
                       {tensionNames(angle, state.customAngles).length ? (
                         <p>
-                          <b>会打架的角度：</b>
+                          <b>会打架的模型：</b>
                           {tensionNames(angle, state.customAngles).join(" / ")}
                         </p>
                       ) : null}
@@ -236,7 +236,7 @@ export function AngleLibraryView() {
           ))
         ) : (
           <div className="empty">
-            <p>没有匹配的角度。</p>
+            <p>没有匹配的模型。</p>
             <button
               type="button"
               className="btn sm"
@@ -251,7 +251,7 @@ export function AngleLibraryView() {
         )}
 
         <p className="mut-sm" style={{ marginTop: 18 }}>
-          角度库不是“正确答案库”。它只负责提供不同侧面，结论仍要回到你的具体处境。
+          模型库不是“正确答案库”。它只负责内部交叉检查，结论仍要回到你的具体处境。
         </p>
       </div>
     </div>

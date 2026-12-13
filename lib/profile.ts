@@ -134,23 +134,66 @@ export function expireSituation(
   today = todayIso(),
 ): Profile {
   const situation = profile.situation.filter(
-    (item) => !item.validUntil || item.validUntil >= today,
+    (item) =>
+      isDurableSituation(item.text) &&
+      (!item.validUntil || item.validUntil >= today),
   );
-  if (situation.length === profile.situation.length) return profile;
-  return { ...profile, situation };
+  // 旧版本可能已经存了“从考试时间反推偏好”的观察；启动时按新门槛清掉。
+  const thinking = profile.thinking.filter((item) => {
+    if (item.userEdited) return true;
+    if (!item.evidence.length) return true;
+    return !item.evidence.every((ref) => isWeakEvidenceQuote(ref.quote));
+  });
+  const hasConfirmed = thinking.some(isConfirmedPattern);
+  const summary = hasConfirmed ? profile.summary : "";
+  if (
+    situation.length === profile.situation.length &&
+    thinking.length === profile.thinking.length &&
+    summary === profile.summary
+  ) {
+    return profile;
+  }
+  return { ...profile, situation, thinking, summary };
+}
+
+const SPECIFIC_TIME =
+  /(\d{1,2}\s*[月./]\s*\d{1,2}|\d{4}\s*年|周[一二三四五六日天]|今天|明天|后天|下周|元旦|春节|放假|假期|考试|考完|截止|之前|之后|开学|寒假|暑假)/;
+
+const COMPLETED_DECISION =
+  /(已经|已)(回|辞职|分手|结婚|搬|考完|结束|决定|选择)|(最终|最后)(决定|选|选择)|我(选了|选择了|决定了)/;
+
+/**
+ * 当前处境只放长期稳定的背景。
+ * 具体日期、考试安排、一次性的计划、已经完成的事/决定，都属于这次判断的事实，
+ * 放会话里，不进入长期画像。
+ */
+export function isDurableSituation(text: string): boolean {
+  const value = String(text || "").trim();
+  if (!value) return false;
+  if (SPECIFIC_TIME.test(value)) return false;
+  if (COMPLETED_DECISION.test(value)) return false;
+  return true;
 }
 
 export function situationLines(profile: Profile, max = 8): string[] {
   const today = todayIso();
   return profile.situation
-    .filter((item) => !item.validUntil || item.validUntil >= today)
+    .filter(
+      (item) =>
+        isDurableSituation(item.text) &&
+        (!item.validUntil || item.validUntil >= today),
+    )
     .slice(0, max)
     .map((item) => item.text);
 }
 
+export function isConfirmedPattern(item: ThinkingPattern): boolean {
+  return item.status === "confirmed" || item.userEdited === true;
+}
+
 export function thinkingLines(profile: Profile, max = 8): string[] {
   return [...profile.thinking]
-    .filter((item) => item.status !== "retired")
+    .filter((item) => item.status !== "retired" && isConfirmedPattern(item))
     .sort((a, b) => b.confidence - a.confidence)
     .slice(0, max)
     .map(
@@ -175,6 +218,68 @@ function containsQuote(source: string, quote: string): boolean {
   return false;
 }
 
+const DECISION_MARK =
+  /(我|自己|宁愿|宁可|倾向|通常|习惯|总是|每次|更想|更在意|看重|担心|害怕|不想|不愿意|选择|决定|选|放弃|拒绝|接受|纠结|取舍|优先)/;
+
+const QUESTION_MARK =
+  /([?？]|[吗呢]$|(我|自己)(要不要|该不该|是不是|好不好|怎么选)|^(要不要|该不该|是不是|怎么选|好不好))/;
+
+const CLEAR_DECISION = /(我(选了|选择了|决定了|决定不|放弃|拒绝|接受)|最后(选|决定))/;
+
+const DATE_FACT =
+  /(\d{1,2}\s*[月./]\s*\d{1,2}|\d{4}\s*年|考试|放假|假期|元旦|周[一二三四五六日天]|今天|明天|后天|寒假|暑假)/;
+
+const PREFERENCE_MARK =
+  /(更想|宁愿|宁可|倾向|通常|习惯|总是|每次|更在意|看重|担心|害怕|不想|不愿意|选择|决定|放弃|拒绝|接受|取舍|纠结|优先)/;
+
+function evidenceSentence(source: string, quote: string): string {
+  const q = normalizeKey(quote);
+  const sentences = String(source || "")
+    .split(/[。！？!?\n]/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+  const hit = sentences.find((sentence) => {
+    const s = normalizeKey(sentence);
+    return s.includes(q) || (q.length >= 6 && s.includes(q.slice(0, 6)));
+  });
+  return hit || quote;
+}
+
+/**
+ * 只有“选择/偏好/担心/取舍”这类句子，才算思维画像的证据。
+ * 单次日程、考试时间、假设句、问句、已完成决定，都不算。
+ */
+export function looksLikePatternEvidence(
+  source: string,
+  quote: string,
+): boolean {
+  const sentence = evidenceSentence(source, quote);
+  if (COMPLETED_DECISION.test(sentence)) return false;
+  if (!DECISION_MARK.test(sentence)) return false;
+  if (QUESTION_MARK.test(sentence) && !CLEAR_DECISION.test(sentence)) {
+    return false;
+  }
+  // 纯日程/考试句，哪怕里面有个“我”，也不能拿来推偏好。
+  if (DATE_FACT.test(sentence) && !PREFERENCE_MARK.test(sentence)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * 旧数据里只存了 evidence.quote，没有原始上下文；
+ * 只清掉能确定是“纯日期/问句/已完成决定”的证据，
+ * 不因为句子里出现“考试”这种词就误删新观察。
+ */
+function isWeakEvidenceQuote(quote: string): boolean {
+  const text = String(quote || "").trim();
+  if (!text) return false;
+  if (COMPLETED_DECISION.test(text)) return true;
+  if (QUESTION_MARK.test(text) && !CLEAR_DECISION.test(text)) return true;
+  if (/\d{1,2}\s*[月./]\s*\d{1,2}|\d{4}\s*年/.test(text)) return true;
+  return false;
+}
+
 function mergeSituation(
   profile: Profile,
   items: Array<{
@@ -190,6 +295,7 @@ function mergeSituation(
   let added = 0;
   for (const item of items) {
     if (item.validUntil && item.validUntil < today) continue;
+    if (!isDurableSituation(item.text)) continue;
     const existing = situation.find(
       (row) => bigramSimilarity(row.text, item.text) >= 0.62,
     );
@@ -240,7 +346,11 @@ function mergeThinking(
 
   for (const item of items) {
     const quote = clampText(item.evidenceQuote, 100);
-    if (!quote || !containsQuote(context.sourceText, quote)) {
+    if (
+      !quote ||
+      !containsQuote(context.sourceText, quote) ||
+      !looksLikePatternEvidence(context.sourceText, quote)
+    ) {
       rejected++;
       continue;
     }
@@ -283,7 +393,7 @@ function mergeThinking(
       id: uid("think"),
       text: item.text,
       category: item.category,
-      confidence: Math.min(0.5, Math.max(0.2, item.confidence)),
+      confidence: Math.min(0.45, Math.max(0.2, item.confidence)),
       evidence: [{ quote, sessionId: context.sessionId, at: context.at }],
       status: "candidate",
       createdAt: context.at,
@@ -317,12 +427,12 @@ export function sanitizeSummary(summary: string): string {
 
 export function fallbackSummary(profile: Profile): string {
   const top = [...profile.thinking]
-    .filter((item) => item.status !== "retired")
+    .filter((item) => item.status !== "retired" && isConfirmedPattern(item))
     .sort((a, b) => b.confidence - a.confidence)
     .slice(0, 3);
   if (!top.length) return "";
   return top
-    .map((item) => item.text.replace(/^在/, "在"))
+    .map((item) => item.text)
     .join("；")
     .slice(0, 300);
 }
@@ -369,14 +479,18 @@ export function applyMemory(input: ApplyMemoryInput): {
     },
   );
   const cleanSummary = sanitizeSummary(input.summary);
-  const summary =
-    cleanSummary || fallbackSummary(merged.profile) || merged.profile.summary;
+  const confirmed = merged.profile.thinking.filter(isConfirmedPattern);
+  // 没有“已确认/手动确认”的模式时，不接受模型写的画像总结：
+  // 单个观察不配叫画像，避免从一次日程里推出一个结论。
+  const summary = confirmed.length
+    ? cleanSummary || fallbackSummary(merged.profile) || merged.profile.summary
+    : "";
   return {
-    profile: {
+    profile: expireSituation({
       ...merged.profile,
       summary,
       updatedAt: at,
-    },
+    }),
     addedSituation: withSituation.added,
     addedThinking: merged.added,
     rejected: merged.rejected,

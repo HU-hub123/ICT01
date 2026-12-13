@@ -3,6 +3,8 @@ import {
   applyMemory,
   emptyProfile,
   expireSituation,
+  isDurableSituation,
+  looksLikePatternEvidence,
   sanitizeSummary,
   sanitizeThinking,
 } from "@/lib/profile";
@@ -10,20 +12,30 @@ import {
 const NOW = "2026-12-13T00:00:00.000Z";
 
 describe("两层用户画像", () => {
-  it("只接受能在原话里找到证据的思维画像", () => {
+  it("只接受用户明确表达选择/偏好的句子作为画像证据", () => {
     const result = applyMemory({
       profile: emptyProfile(),
       question: "元旦要不要回家？",
-      userText: "我在绵阳上大学，家在简阳，12.31 放四天假，1.11 考 C 语言。",
+      userText:
+        "我在绵阳上大学，家在简阳。我更想先保住考试，再考虑回家。",
       sessionId: "s1",
       situation: [
-        { text: "1月11日考C语言", kind: "event", validUntil: "2027-01-11" },
+        {
+          text: "家在简阳，在绵阳上大学",
+          kind: "context",
+          validUntil: null,
+        },
+        {
+          text: "1月11日考C语言",
+          kind: "event",
+          validUntil: "2027-01-11",
+        },
       ],
       thinking: [
         {
           text: "在时间冲突时倾向于先保住确定性任务",
           category: "tendency",
-          evidenceQuote: "1.11考c语言",
+          evidenceQuote: "先保住考试",
           confidence: 0.4,
         },
         {
@@ -39,10 +51,10 @@ describe("两层用户画像", () => {
     expect(result.addedSituation).toBe(1);
     expect(result.addedThinking).toBe(1);
     expect(result.rejected).toBe(1);
-    expect(result.profile.thinking[0].evidence[0].quote).toContain("1.11");
-    expect(result.profile.thinking.some((item) => item.text.includes("焦虑"))).toBe(
-      false,
-    );
+    expect(result.profile.thinking[0].evidence[0].quote).toContain("考试");
+    expect(
+      result.profile.thinking.some((item) => item.text.includes("焦虑")),
+    ).toBe(false);
   });
 
   it("重复出现的模式会累积证据并提高置信度", () => {
@@ -66,7 +78,7 @@ describe("两层用户画像", () => {
     const second = applyMemory({
       profile: first.profile,
       question: "要不要换工作？",
-      userText: "还是先想最坏情况吧，最坏也就是再找一轮。",
+      userText: "我还是先想最坏情况吧，最坏也就是再找一轮。",
       sessionId: "s2",
       situation: [],
       thinking: [
@@ -85,16 +97,17 @@ describe("两层用户画像", () => {
     expect(second.profile.thinking[0].confidence).toBeGreaterThan(
       first.profile.thinking[0].confidence,
     );
+    expect(second.profile.thinking[0].status).toBe("confirmed");
   });
 
-  it("过期处境会被隐藏，不进入画像", () => {
+  it("过期处境会被隐藏，具体日期/已完成决定不会进入处境", () => {
     const profile = {
       ...emptyProfile(),
       situation: [
         {
           id: "sit1",
-          text: "1月11日考C语言",
-          kind: "event" as const,
+          text: "在绵阳上大学",
+          kind: "context" as const,
           validUntil: "2027-01-11",
           sourceSessionId: null,
           createdAt: NOW,
@@ -104,6 +117,96 @@ describe("两层用户画像", () => {
     };
     expect(expireSituation(profile, "2027-01-12").situation).toHaveLength(0);
     expect(expireSituation(profile, "2026-12-13").situation).toHaveLength(1);
+
+    const candidateOnly = {
+      ...emptyProfile(),
+      summary: "他倾向于把决策焦点放在复习时间上。",
+      thinking: [
+        {
+          id: "t1",
+          text: "倾向于把决策焦点放在复习时间上",
+          category: "tendency" as const,
+          confidence: 0.4,
+          evidence: [],
+          status: "candidate" as const,
+          createdAt: NOW,
+          updatedAt: NOW,
+        },
+      ],
+    };
+    expect(expireSituation(candidateOnly, "2026-12-13").summary).toBe("");
+
+    const staleCandidate = {
+      ...candidateOnly,
+      thinking: [
+        {
+          ...candidateOnly.thinking[0],
+          evidence: [
+            { quote: "1.11考c语言", sessionId: "s1", at: NOW },
+          ],
+        },
+      ],
+    };
+    const cleaned = expireSituation(staleCandidate, "2026-12-13");
+    expect(cleaned.thinking).toHaveLength(0);
+    expect(cleaned.summary).toBe("");
+
+    expect(isDurableSituation("1月11日考C语言")).toBe(false);
+    expect(isDurableSituation("已经回家")).toBe(false);
+    expect(isDurableSituation("最后选了工作")).toBe(false);
+    expect(isDurableSituation("在绵阳上大学，家在简阳")).toBe(true);
+  });
+
+  it("只有日程事实时不生成画像和总结", () => {
+    const result = applyMemory({
+      profile: emptyProfile(),
+      question:
+        "12.31 放四天假，1.11 考 C 语言，1.15 考高数，元旦要不要回家？",
+      userText: "单程大概两个小时，来回四个小时。",
+      sessionId: "s1",
+      situation: [
+        { text: "1月11日考C语言", kind: "event", validUntil: "2027-01-11" },
+      ],
+      thinking: [
+        {
+          text: "倾向于把决策焦点放在假期之后可用于复习的时间上",
+          category: "tendency",
+          evidenceQuote: "1.11考c语言",
+          confidence: 0.8,
+        },
+      ],
+      summary: "他倾向于把决策焦点放在假期之后可用于复习的时间上。",
+    });
+
+    expect(result.addedThinking).toBe(0);
+    expect(result.profile.thinking).toHaveLength(0);
+    expect(result.profile.summary).toBe("");
+  });
+
+  it("问句和事实句不算画像证据", () => {
+    expect(looksLikePatternEvidence("元旦我是不是要回家？", "要不要回家")).toBe(
+      false,
+    );
+    expect(looksLikePatternEvidence("1.11考c语言", "1.11考c语言")).toBe(false);
+    expect(
+      looksLikePatternEvidence(
+        "我在绵阳上大学，元旦我从12.31放四天假，1.11考c语言，1.15考高数。1.15之后就可以回家了，我纠结元旦我是不是要回家",
+        "1.11考c语言",
+      ),
+    ).toBe(false);
+    expect(looksLikePatternEvidence("已经回家", "已经回家")).toBe(false);
+    expect(
+      looksLikePatternEvidence(
+        "我每次都是先想最坏情况",
+        "先想最坏情况",
+      ),
+    ).toBe(true);
+    expect(
+      looksLikePatternEvidence(
+        "我更想先保住考试，再考虑回家",
+        "先保住考试",
+      ),
+    ).toBe(true);
   });
 
   it("画像总结会去掉日期、考试、地点这类事实句", () => {

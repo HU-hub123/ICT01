@@ -4,7 +4,7 @@
 
 ```text
 浏览器（React 19 / Next.js 15 App Router）
-  ├─ 页面：判断 / 账本 / 记忆 / 角度库
+  ├─ 页面：判断 / 账本 / 记忆 / 思维模型
   ├─ 状态：lib/store.ts（不可变状态 + localStorage）
   ├─ 领域逻辑：日期、事实、画像、流水线、解析、语气
   ├─ 识别接口：lib/providers.ts（Key 前缀 → Base URL / 默认模型）
@@ -25,7 +25,7 @@ Next.js Route Handler（Node.js）
 
 1. **能确定的都不交给模型**：日期、天数、张力对、契约校验、限流都用代码。
 2. **模型输出必须过契约**：JSON 结构 + 枚举；不合规单步修复一次，再不合规显式失败。
-3. **每一步留痕**：阶段、耗时、选中角度、事实快照、模型信息都进版本。
+3. **每一步留痕**：阶段、耗时、内部检查视角、事实快照、模型信息都进版本，但内部视角不直接展示给用户。
 4. **提示词只在服务端**：前端拿不到完整 system prompt，界面也不展示。
 
 ---
@@ -47,8 +47,8 @@ type Version = {
     coreJudgment: string;
     derived?: string[];                // 系统算好的日期结论
   };
-  selections: Selection[];             // 2-4 个角度 + 选它的理由
-  arguments: Argument[];               // 每个角度的独立推演
+  selections: Selection[];             // 内部检查视角 + 选择理由（不直接展示）
+  arguments: Argument[];               // 每个视角的独立推演（内部使用）
   structure: "compare" | "diagnose" | "tradeoff" | "forecast" | "postmortem" | "open";
   spine: {
     judgment: string;
@@ -87,7 +87,7 @@ type Session = {
 
 ```ts
 type Profile = {
-  situation: SituationItem[];          // 会过期：考试、项目节点、短期约束
+  situation: SituationItem[];          // 长期背景：在哪、在做什么、长期约束
   thinking: ThinkingPattern[];         // 判断方式：倾向、价值、偏差、回避、风格
   summary: string;                     // 只根据 thinking 生成
   updatedAt: string | null;
@@ -110,7 +110,7 @@ type ThinkingPattern = {
 | `cs.v4.profiles` | 多套 API 配置（含 Key，仅本机） |
 | `cs.v4.sessions` | 所有判断、版本、对话、复盘 |
 | `cs.v4.profile` | 两层画像 |
-| `cs.v4.angles` | 自定义角度 |
+| `cs.v4.angles` | 自定义思维模型 |
 | `cs.v4.meta` | 当前会话、当前接口、视图 |
 
 旧版 key（`cs.sessions.v3`、`cs.memories.v1`、`cs.persona.v1`、`cs.settings.v1`、`cs.custom.v1`）在首次启动时自动迁移。
@@ -125,25 +125,27 @@ type ThinkingPattern = {
 deriveFacts(question, facts)                 // 代码：日期预计算
         │
         ├─ facts    分清已知和待补
-        ├─ select   从检索出的 8 个候选里挑 2–4 个
+        ├─ select   内部挑 2–4 个检查视角（不展示）
         │           └─ 确定性张力兜底：没有张力对就补一个
-        ├─ args     每个角度独立推演，不综合、不排名
+        ├─ args     每个视角独立推演，不综合、不排名
         └─ compose  下判断：spine + blocks + branches + bias
+                    不输出 angles 块，不写“从 X 角度看”
 ```
 
 ### 3.2 小模型模式（lite）
 
 ```text
 deriveFacts
-        ├─ plan     收口 + 选角度（合并两步）
+        ├─ plan     收口 + 内部检查（合并两步）
         ├─ args     独立推演
-        └─ compose  综合（块数 3–5，契约更短）
+        └─ compose  综合（块数 3–4，契约更短，不列视角）
 ```
 
 ### 3.3 关键点
 
-- **检索是确定性的**：`lib/angles.ts` 按标签、名称、定义子句打分，保证候选里至少有一个“偏差检查”和一个“假设验证”角度。
-- **张力对是确定性的**：选中的角度之间没有 `tensionWith` 关系时，按库内 44 条边补一个“会打架”的伙伴。
+- **检索是确定性的**：`lib/angles.ts` 按标签、名称、定义子句打分，保证候选里至少有一个“偏差检查”和一个“假设验证”视角。
+- **张力对是确定性的**：选中的视角之间没有 `tensionWith` 关系时，按库内 44 条边补一个“会打架”的伙伴。
+- **内部视角不展示**：`compose` 的提示词明确禁止 `angles` 块和“从 X 角度看”；视角只用于防止单一论证。
 - **日期不交给模型**：`deriveFacts` 在调用模型前算好，注入 `<user_question>` 后面的【系统日期计算】；compose 仍以系统结论为准。
 - **失败降级**：
   - select 失败 → 用检索 Top 3；
@@ -227,34 +229,43 @@ deriveFacts
 
 ```json
 {
-  "situation": [{ "text": "...", "kind": "event|constraint|context", "validUntil": "YYYY-MM-DD|null" }],
-  "thinking": [{ "text": "在……时倾向于……", "category": "tendency|value|bias|avoidance|style", "evidenceQuote": "用户原话", "confidence": 0.4 }],
-  "summary": "2-4 句画像"
+  "situation": [{ "text": "在绵阳上大学，家在简阳", "kind": "context", "validUntil": null }],
+  "thinking": [{ "text": "在时间冲突时倾向于先保住确定性任务", "category": "tendency", "evidenceQuote": "我更想先保住考试", "confidence": 0.3 }],
+  "summary": "只有 thinking 非空时才写；否则空字符串"
 }
 ```
 
 ### 6.2 证据门槛
 
+- `situation` 只收长期背景：
+  - 具体日期、考试安排、假期计划、一次性安排 → 拒绝；
+  - 已经做完的事、已经做出的决定（“已经回家”“最后选了工作”）→ 拒绝；
+  - 这些留在会话事实里，由 `isDurableSituation` 在合并和启动时过滤。
 - `thinking[].evidenceQuote` 必须能在 `question + 用户消息` 里找到：
   - 先做归一化（去标点、空格、大小写）；
   - 完整子串命中，或任意 6 字片段命中（容忍模型截断）；
   - 少于 4 字直接丢弃。
-- 没有证据的自动条目 → `rejected`，不进入画像。
-- 手动条目可以没有证据，但 UI 会标注“手动添加，还没有原话证据”。
+- 证据句还必须是“选择 / 偏好 / 担心 / 取舍”的表达：
+  - 纯日程/考试句、问句、假设句、已完成决定 → 丢弃；
+  - 只有 `我选了/我更想/我通常/我担心/我宁愿/取舍/纠结` 这类句子才会通过。
+- 没有证据的自动条目 → `rejected`，不进入观察列表。
+- 手动条目可以没有证据，但 UI 会标注“手动添加，还没有原话证据”，并直接视为已确认。
 
 ### 6.3 合并
 
 - 文本相似度 ≥ 0.62 视为同一模式；
 - 同一会话同一原话不重复计数；不同会话的相同原话会新增证据；
 - 置信度 = `min(0.95, max(旧, 新) + 0.05)`；
-- 证据 ≥ 2 或置信度 ≥ 0.65 → `confirmed`；
+- 单次证据 → `candidate`，UI 显示为“待验证观察”，不进入画像；
+- 证据 ≥ 2 或用户手动确认 → `confirmed`，才进入画像；
 - 最多保留 30 条，按置信度排序。
 
 ### 6.4 总结
 
-- 只把 `thinking` 给总结模型，不把 `situation` 给它；
+- 只把**已确认/手动确认**的 `thinking` 给总结模型，不把 `situation` 给它；
+- 没有已确认条目时，`summary` 强制为空，不接受模型根据单次观察写的画像；
 - 生成后再过滤含数字/日期/考试/学校/公司/地点的句子；
-- 过滤空了 → 用高置信度条目拼接兜底。
+- 过滤空了 → 用已确认条目拼接兜底；没有已确认条目就留空。
 
 ---
 

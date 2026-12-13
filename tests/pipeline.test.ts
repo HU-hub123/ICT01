@@ -186,6 +186,7 @@ describe("四阶段流水线", () => {
     expect(version.selections.length).toBeGreaterThanOrEqual(2);
     expect(version.biasDiagnoses).toHaveLength(1);
     expect(version.blocks.map((block) => block.type)).toContain("lead");
+    expect(version.blocks.map((block) => block.type)).not.toContain("angles");
     expect(version.spine.judgment).toContain("时间线");
     expect(version.mode).toBe("full");
     expect(version.degraded).toBe(false);

@@ -15,7 +15,7 @@ const NAV: Array<{ view: View; label: string }> = [
   { view: "judge", label: "判断" },
   { view: "ledger", label: "账本" },
   { view: "memory", label: "记忆" },
-  { view: "angles", label: "角度库" },
+  { view: "angles", label: "思维模型" },
 ];
 
 export function App() {

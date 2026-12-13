@@ -111,20 +111,6 @@ export function LedgerView() {
           <div className="card-grid" style={{ alignItems: "start" }}>
             <div className="panel">
               <h3 className="section-title" style={{ marginBottom: 8 }}>
-                最常借助的角度
-              </h3>
-              {stats.topAngles.length ? (
-                stats.topAngles.map((angle) => (
-                  <p className="mut" style={{ margin: "6px 0" }} key={angle.id}>
-                    {angle.name} · {angle.count} 次
-                  </p>
-                ))
-              ) : (
-                <p className="mut">暂无数据。</p>
-              )}
-            </div>
-            <div className="panel">
-              <h3 className="section-title" style={{ marginBottom: 8 }}>
                 最常出现的思维陷阱
               </h3>
               {stats.topBiases.length ? (
@@ -137,7 +123,7 @@ export function LedgerView() {
                 <p className="mut">推演几次后，这里会出现你的高频陷阱。</p>
               )}
             </div>
-            <div className="panel" style={{ gridColumn: "1 / -1" }}>
+            <div className="panel">
               <h3 className="section-title" style={{ marginBottom: 8 }}>
                 写给自己的教训
               </h3>

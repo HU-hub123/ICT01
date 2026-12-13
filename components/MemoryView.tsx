@@ -2,16 +2,15 @@
 
 import { useState } from "react";
 import { useApp } from "./StoreProvider";
-import {
-  memoryKindLabel,
-  situationDueLabel,
-} from "@/lib/store";
+import { memoryKindLabel, situationDueLabel } from "@/lib/store";
 import {
   THINKING_CATEGORY_LABELS,
   expireSituation,
-  todayIso,
+  fallbackSummary,
+  isConfirmedPattern,
+  sanitizeSummary,
 } from "@/lib/profile";
-import type { ThinkingCategory } from "@/lib/types";
+import type { ThinkingCategory, ThinkingPattern } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 
 const CATEGORIES: ThinkingCategory[] = [
@@ -26,7 +25,6 @@ export function MemoryView() {
   const { store, state } = useApp();
   const profile = expireSituation(state.profile);
   const [situationText, setSituationText] = useState("");
-  const [situationDate, setSituationDate] = useState("");
   const [thinkingText, setThinkingText] = useState("");
   const [thinkingCategory, setThinkingCategory] =
     useState<ThinkingCategory>("tendency");
@@ -34,10 +32,13 @@ export function MemoryView() {
   const [editingText, setEditingText] = useState("");
   const [summaryDraft, setSummaryDraft] = useState<string | null>(null);
 
-  const counts = {
-    situation: profile.situation.length,
-    thinking: profile.thinking.filter((item) => item.status !== "retired").length,
-  };
+  const confirmed = profile.thinking.filter(
+    (item) => item.status !== "retired" && isConfirmedPattern(item),
+  );
+  const candidates = profile.thinking.filter(
+    (item) => item.status === "candidate" && !item.userEdited,
+  );
+  const summary = profile.summary || fallbackSummary(profile);
 
   return (
     <div className="page">
@@ -46,17 +47,19 @@ export function MemoryView() {
           <div>
             <h1 className="page-title">记忆</h1>
             <p className="page-sub">
-              处境会过期，画像是判断方式。推演时读这两层，但只把画像当倾向，不当事实。
+              当前处境只放长期背景；具体安排和已经做完的事，不进来。
             </p>
           </div>
           <div className="row">
             <span className="mut-sm">
-              处境 {counts.situation} · 画像 {counts.thinking}
+              处境 {profile.situation.length} · 画像 {confirmed.length} · 观察{" "}
+              {candidates.length}
             </span>
             <button
               type="button"
               className="btn sm"
               onClick={() => void store.refreshPersonaNow()}
+              disabled={!confirmed.length}
             >
               重新总结画像
             </button>
@@ -67,10 +70,11 @@ export function MemoryView() {
           <section className="panel">
             <div className="row" style={{ alignItems: "baseline" }}>
               <h2 className="section-title">当前处境</h2>
-              <span className="mut-sm">会过期的事实</span>
+              <span className="mut-sm">长期稳定的背景</span>
             </div>
             <p className="mut-sm" style={{ margin: "6px 0 12px" }}>
-              考试、项目节点、短期约束放这里。到期自动隐藏，不进入思维画像。
+              在哪、在做什么、长期约束。考试、假期、已经回家的安排都不放这里；
+              它们属于这次判断的事实。
             </p>
 
             <div className="stack">
@@ -80,7 +84,9 @@ export function MemoryView() {
                     <p className="mem-text">{item.text}</p>
                     <div className="mem-meta">
                       <span className="chip">{memoryKindLabel(item.kind)}</span>
-                      <span>{situationDueLabel(item.validUntil)}</span>
+                      {item.validUntil ? (
+                        <span>{situationDueLabel(item.validUntil)}</span>
+                      ) : null}
                       <span className="grow" />
                       <button
                         type="button"
@@ -93,7 +99,9 @@ export function MemoryView() {
                   </div>
                 ))
               ) : (
-                <p className="mut-sm">还没有记录。比如“1.15 考高数，之后再安排寒假”。</p>
+                <p className="mut-sm">
+                  还没有长期背景。比如“在绵阳上大学，家在简阳”。
+                </p>
               )}
             </div>
 
@@ -101,16 +109,8 @@ export function MemoryView() {
               <input
                 className="input"
                 value={situationText}
-                placeholder="我在绵阳上学，家在简阳"
+                placeholder="在绵阳上大学，家在简阳"
                 onChange={(event) => setSituationText(event.target.value)}
-              />
-              <input
-                className="input"
-                type="date"
-                value={situationDate}
-                min={todayIso()}
-                onChange={(event) => setSituationDate(event.target.value)}
-                title="可选：到这个日期后自动隐藏"
               />
               <button
                 type="button"
@@ -120,9 +120,8 @@ export function MemoryView() {
                     store.warn("先写一句");
                     return;
                   }
-                  store.addSituation(situationText, situationDate || null);
+                  store.addSituation(situationText, null);
                   setSituationText("");
-                  setSituationDate("");
                 }}
               >
                 加进处境
@@ -136,19 +135,22 @@ export function MemoryView() {
               <span className="mut-sm">
                 {profile.updatedAt
                   ? `更新于 ${formatDate(profile.updatedAt)}`
-                  : "还没生成"}
+                  : "还没形成"}
               </span>
               <span className="grow" />
-              {summaryDraft === null ? (
+              {summaryDraft === null && confirmed.length ? (
                 <button
                   type="button"
                   className="btn sm quiet"
-                  onClick={() => setSummaryDraft(profile.summary)}
+                  onClick={() => setSummaryDraft(summary)}
                 >
                   改一句
                 </button>
               ) : null}
             </div>
+            <p className="mut-sm" style={{ margin: "4px 0 8px" }}>
+              画像是“反复出现”或你手动确认的模式；单次观察不算。
+            </p>
 
             {summaryDraft !== null ? (
               <div className="stack" style={{ marginTop: 10 }}>
@@ -163,7 +165,7 @@ export function MemoryView() {
                     type="button"
                     className="btn primary sm"
                     onClick={() => {
-                      store.setSummary(summaryDraft);
+                      store.setSummary(sanitizeSummary(summaryDraft));
                       setSummaryDraft(null);
                     }}
                   >
@@ -178,11 +180,11 @@ export function MemoryView() {
                   </button>
                 </div>
               </div>
-            ) : profile.summary ? (
-              <p className="persona-text">{profile.summary}</p>
+            ) : summary ? (
+              <p className="persona-text">{summary}</p>
             ) : (
               <p className="persona-empty">
-                聊几次后自动总结。只写“在什么情况下会怎么判断”，不写考试、日期、地点。
+                还没有足够证据形成画像。下面的单次观察，不会当作画像使用。
               </p>
             )}
 
@@ -190,7 +192,7 @@ export function MemoryView() {
               <input
                 className="input"
                 value={thinkingText}
-                placeholder="在时间冲突时，倾向先保住确定性任务"
+                placeholder="做决定前习惯先想最坏情况"
                 onChange={(event) => setThinkingText(event.target.value)}
               />
               <select
@@ -218,7 +220,7 @@ export function MemoryView() {
                   setThinkingText("");
                 }}
               >
-                加进画像
+                手动确认一条
               </button>
             </div>
           </section>
@@ -226,117 +228,184 @@ export function MemoryView() {
 
         <section className="panel" style={{ marginTop: 16 }}>
           <div className="row" style={{ alignItems: "baseline" }}>
-            <h2 className="section-title">画像条目</h2>
+            <h2 className="section-title">观察与证据</h2>
             <span className="mut-sm">
-              每条都要有原话证据；没有证据的自动记忆会被丢掉
+              只有反复出现（≥2 次）或你手动确认的，才会写进画像
             </span>
           </div>
 
-          {profile.thinking.length ? (
-            <div className="thinking-list">
-              {profile.thinking.map((pattern) => (
-                <div className="thinking-item" key={pattern.id}>
-                  <div className="thinking-head">
-                    <span className="chip">
-                      {THINKING_CATEGORY_LABELS[pattern.category]}
-                    </span>
-                    <span className={`chip ${pattern.status === "confirmed" ? "ok" : ""}`}>
-                      {pattern.status === "confirmed"
-                        ? "已确认"
-                        : pattern.status === "retired"
-                          ? "已退休"
-                          : "待验证"}
-                    </span>
-                    <span className="mut-sm">
-                      置信度 {Math.round(pattern.confidence * 100)}%
-                    </span>
-                    <span className="grow" />
-                    <button
-                      type="button"
-                      className="btn sm quiet"
-                      onClick={() => {
-                        setEditing(pattern.id);
-                        setEditingText(pattern.text);
-                      }}
-                    >
-                      改
-                    </button>
-                    <button
-                      type="button"
-                      className="btn sm quiet danger"
-                      onClick={() => store.dropThinking(pattern.id)}
-                    >
-                      删
-                    </button>
-                  </div>
-
-                  {editing === pattern.id ? (
-                    <div className="row" style={{ marginTop: 8 }}>
-                      <input
-                        className="input"
-                        value={editingText}
-                        onChange={(event) => setEditingText(event.target.value)}
-                      />
-                      <button
-                        type="button"
-                        className="btn primary sm"
-                        onClick={() => {
-                          store.updateThinking(pattern.id, {
-                            text: editingText.trim(),
-                          });
-                          setEditing(null);
-                        }}
-                      >
-                        保存
-                      </button>
-                      <button
-                        type="button"
-                        className="btn quiet sm"
-                        onClick={() => setEditing(null)}
-                      >
-                        取消
-                      </button>
-                    </div>
-                  ) : (
-                    <p className="thinking-text">{pattern.text}</p>
-                  )}
-
-                  <div className="confidence">
-                    <span style={{ width: `${Math.round(pattern.confidence * 100)}%` }} />
-                  </div>
-
-                  {pattern.evidence.length ? (
-                    <details className="evidence">
-                      <summary>来自 {pattern.evidence.length} 次对话的原话</summary>
-                      <ul>
-                        {pattern.evidence.map((item, index) => (
-                          <li key={`${item.at}-${index}`}>
-                            「{item.quote}」
-                            <span className="mut-sm"> · {formatDate(item.at)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  ) : (
-                    <p className="mut-sm">手动添加，还没有原话证据。</p>
-                  )}
-                </div>
-              ))}
+          {confirmed.length ? (
+            <div className="thinking-group">
+              <h3 className="thinking-group-title">
+                已进入画像 · {confirmed.length}
+              </h3>
+              <div className="thinking-list">
+                {confirmed.map((pattern) => (
+                  <PatternCard
+                    key={pattern.id}
+                    pattern={pattern}
+                    editing={editing}
+                    editingText={editingText}
+                    setEditing={setEditing}
+                    setEditingText={setEditingText}
+                    onSave={(text) => {
+                      store.updateThinking(pattern.id, { text: text.trim() });
+                      setEditing(null);
+                    }}
+                    onDrop={() => store.dropThinking(pattern.id)}
+                  />
+                ))}
+              </div>
             </div>
-          ) : (
+          ) : null}
+
+          {candidates.length ? (
+            <div className="thinking-group">
+              <h3 className="thinking-group-title">
+                待验证观察 · {candidates.length}
+                <span className="mut-sm">只出现 1 次，先不当作画像</span>
+              </h3>
+              <div className="thinking-list">
+                {candidates.map((pattern) => (
+                  <PatternCard
+                    key={pattern.id}
+                    pattern={pattern}
+                    candidate
+                    editing={editing}
+                    editingText={editingText}
+                    setEditing={setEditing}
+                    setEditingText={setEditingText}
+                    onSave={(text) => {
+                      store.updateThinking(pattern.id, { text: text.trim() });
+                      setEditing(null);
+                    }}
+                    onDrop={() => store.dropThinking(pattern.id)}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {!confirmed.length && !candidates.length ? (
             <div className="empty">
-              <p>还没有画像条目。</p>
+              <p>还没有观察。</p>
               <p className="mut-sm">
-                推演结束后会自动提炼；也可以在上面手动加一条。
+                推演结束后会自动提炼；也可以在上面手动确认一条。
               </p>
             </div>
-          )}
+          ) : null}
         </section>
 
         <p className="mut-sm" style={{ marginTop: 14 }}>
           这一页只存在本机浏览器。Key 也只存在本机；服务端不落盘。
         </p>
       </div>
+    </div>
+  );
+}
+
+function PatternCard({
+  pattern,
+  candidate = false,
+  editing,
+  editingText,
+  setEditing,
+  setEditingText,
+  onSave,
+  onDrop,
+}: {
+  pattern: ThinkingPattern;
+  candidate?: boolean;
+  editing: string | null;
+  editingText: string;
+  setEditing: (id: string | null) => void;
+  setEditingText: (text: string) => void;
+  onSave: (text: string) => void;
+  onDrop: () => void;
+}) {
+  return (
+    <div className={`thinking-item${candidate ? " candidate" : ""}`}>
+      <div className="thinking-head">
+        <span className="chip">
+          {THINKING_CATEGORY_LABELS[pattern.category]}
+        </span>
+        <span className={`chip ${candidate ? "warn" : "ok"}`}>
+          {candidate ? "待验证" : pattern.userEdited ? "手动确认" : "已确认"}
+        </span>
+        <span className="mut-sm">
+          置信度 {Math.round(pattern.confidence * 100)}%
+        </span>
+        <span className="grow" />
+        <button
+          type="button"
+          className="btn sm quiet"
+          onClick={() => {
+            setEditing(pattern.id);
+            setEditingText(pattern.text);
+          }}
+        >
+          改
+        </button>
+        <button
+          type="button"
+          className="btn sm quiet danger"
+          onClick={onDrop}
+        >
+          删
+        </button>
+      </div>
+
+      {editing === pattern.id ? (
+        <div className="row" style={{ marginTop: 8 }}>
+          <input
+            className="input"
+            value={editingText}
+            onChange={(event) => setEditingText(event.target.value)}
+          />
+          <button
+            type="button"
+            className="btn primary sm"
+            onClick={() => onSave(editingText)}
+          >
+            保存并确认
+          </button>
+          <button
+            type="button"
+            className="btn quiet sm"
+            onClick={() => setEditing(null)}
+          >
+            取消
+          </button>
+        </div>
+      ) : (
+        <p className="thinking-text">{pattern.text}</p>
+      )}
+
+      <div className="confidence">
+        <span style={{ width: `${Math.round(pattern.confidence * 100)}%` }} />
+      </div>
+
+      {candidate ? (
+        <p className="field-hint">
+          单次证据：再出现一次，或你手动确认，才会进入画像。
+        </p>
+      ) : null}
+
+      {pattern.evidence.length ? (
+        <details className="evidence">
+          <summary>来自 {pattern.evidence.length} 次对话的原话</summary>
+          <ul>
+            {pattern.evidence.map((item, index) => (
+              <li key={`${item.at}-${index}`}>
+                「{item.quote}」
+                <span className="mut-sm"> · {formatDate(item.at)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : (
+        <p className="mut-sm">手动添加，还没有原话证据。</p>
+      )}
     </div>
   );
 }

@@ -207,13 +207,10 @@ export function sanitizeBlocks(value: unknown, max = 12): Block[] {
 }
 
 export function ensureCoreBlocks(blocks: Block[]): Block[] {
-  const out = [...blocks];
+  const out = [...blocks].filter((block) => block.type !== "angles");
   if (!out.some((block) => block.type === "lead")) out.unshift({ type: "lead" });
   if (!out.some((block) => block.type === "facts")) {
     out.splice(1, 0, { type: "facts" });
-  }
-  if (!out.some((block) => block.type === "angles")) {
-    out.splice(2, 0, { type: "angles" });
   }
   if (!out.some((block) => block.type === "callout" && block.tone === "risk")) {
     const at = out.findIndex((block) => block.type === "action");
