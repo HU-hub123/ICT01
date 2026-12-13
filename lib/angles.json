@@ -1,0 +1,835 @@
+[
+  {
+    "id": "sunk-cost",
+    "name": "沉没成本谬误",
+    "nameEn": "Sunk Cost Fallacy",
+    "role": "check_bias",
+    "definition": "已发生且无法收回的投入（金钱、时间、情感）不应影响当前决策；决策只应取决于未来的边际收益与成本。",
+    "appliesWhen": "需要判断“要不要继续投入”，且已有部分投入无法收回时。",
+    "failsWhen": "投入仍可部分变现、或具有信号价值（声誉、学习），且未来前景确实依赖已建成的资产时，简单“清零”会误判。",
+    "tags": [
+      "沉没成本",
+      "继续投入",
+      "止损",
+      "放弃",
+      "已经投入",
+      "要不要继续"
+    ],
+    "tensionWith": [
+      "path-dependence",
+      "learning-curve",
+      "real-options"
+    ],
+    "plain": "已经花掉的钱和时间，追不回来，别让它继续绑架你接下来的决定。"
+  },
+  {
+    "id": "escalation-of-commitment",
+    "name": "承诺升级",
+    "nameEn": "Escalation of Commitment",
+    "role": "check_bias",
+    "definition": "面对负面反馈时，决策者反而继续追加投入，以证明先前决策的正确性。",
+    "appliesWhen": "项目出现负反馈，但你或团队感到“已经走到这一步，不能停”时。",
+    "failsWhen": "负反馈只是短期波动、且项目临近关键里程碑时，一律撤退同样可能错误。",
+    "tags": [
+      "承诺升级",
+      "追加投入",
+      "骑虎难下",
+      "证明自己",
+      "越陷越深"
+    ],
+    "tensionWith": [
+      "exit-criteria",
+      "sunk-cost"
+    ],
+    "plain": "越亏越不肯停，往往是在跟自己证明「我没做错」。"
+  },
+  {
+    "id": "concorde-effect",
+    "name": "协和效应",
+    "nameEn": "Concorde Effect",
+    "role": "check_bias",
+    "definition": "以协和式超音速客机命名的沉没成本变体：明知经济上不可行，仍因巨额已投入而坚持完成。",
+    "appliesWhen": "大型长期项目明知前景恶化，仍被“不能浪费已投入”驱动时。",
+    "failsWhen": "项目存在外部约束（合同、监管、战略价值）时，纯经济逻辑不完整。",
+    "tags": [
+      "协和效应",
+      "骑虎难下",
+      "大项目",
+      "收不了手"
+    ],
+    "tensionWith": [
+      "exit-criteria"
+    ],
+    "plain": "大项目收不了手，多半是因为「都投这么多了」。"
+  },
+  {
+    "id": "survivorship-bias",
+    "name": "幸存者偏差",
+    "nameEn": "Survivorship Bias",
+    "role": "check_bias",
+    "definition": "只依据“存活下来/被看见”的样本下结论，忽略了被淘汰样本携带的信息。",
+    "appliesWhen": "从成功案例、榜单、畅销书里归纳规律时。",
+    "failsWhen": "研究对象本身没有“淘汰”过程（如全体历史数据）时。",
+    "tags": [
+      "幸存者偏差",
+      "成功学",
+      "榜单",
+      "案例归纳",
+      "沉默的证据"
+    ],
+    "tensionWith": [
+      "base-rate"
+    ],
+    "plain": "只看活下来的成功者，等于把失败者藏起来了。"
+  },
+  {
+    "id": "confirmation-bias",
+    "name": "确认偏差",
+    "nameEn": "Confirmation Bias",
+    "role": "check_bias",
+    "definition": "人们倾向于搜寻、解释、记忆支持既有信念的信息，忽略相反证据。",
+    "appliesWhen": "你对一个问题已有倾向或立场，开始“找依据”时。",
+    "failsWhen": "已主动引入对立信息源与证伪检验时，该偏差被部分控制。",
+    "tags": [
+      "确认偏差",
+      "找证据",
+      "立场",
+      "只听想听的",
+      "偏见"
+    ],
+    "tensionWith": [
+      "falsification",
+      "bayesian-updating",
+      "premortem"
+    ],
+    "plain": "人会下意识地只找支持自己的证据。"
+  },
+  {
+    "id": "anchoring",
+    "name": "锚定效应",
+    "nameEn": "Anchoring",
+    "role": "check_bias",
+    "definition": "初始出现的数值会不成比例地影响后续估计，即使它明显无关。",
+    "appliesWhen": "接触过价格、估值、预算、时间预期等具体数字之后再做判断时。",
+    "failsWhen": "决策者对该领域有强经验基准、且被明确提示忽略锚点时，影响减弱。",
+    "tags": [
+      "锚定",
+      "初始报价",
+      "估值",
+      "预算",
+      "数字影响"
+    ],
+    "tensionWith": [
+      "base-rate"
+    ],
+    "plain": "第一个出现的数字，会悄悄把你后面的判断拽过去。"
+  },
+  {
+    "id": "hindsight-bias",
+    "name": "事后诸葛偏差",
+    "nameEn": "Hindsight Bias",
+    "role": "check_bias",
+    "definition": "事件发生后，人们高估自己事前预测到它的程度（“我早就知道”）。",
+    "appliesWhen": "复盘失败、意外结果、评估他人决策时。",
+    "failsWhen": "有当时的书面记录（预测日志）做对照时，偏差可被显著削弱——这正是认知账本存在的理由。",
+    "tags": [
+      "事后诸葛",
+      "复盘",
+      "我早就知道",
+      "事后聪明",
+      "归因"
+    ],
+    "tensionWith": [
+      "premortem"
+    ],
+    "plain": "事后回看，谁都会觉得「我早就知道」。"
+  },
+  {
+    "id": "path-dependence",
+    "name": "路径依赖",
+    "nameEn": "Path Dependence",
+    "role": "generate_explanation",
+    "definition": "历史选择会锁定后续选项：早期的小差异经由自我强化机制（学习、规模、兼容）放大为长期结构差异。",
+    "appliesWhen": "存量优势可能随历史积累不断放大（用户习惯、技能、生态兼容）时。",
+    "failsWhen": "环境发生结构性变化、或存在可低成本绕过历史包袱的新技术时，惯性会被打破。",
+    "tags": [
+      "路径依赖",
+      "历史积累",
+      "惯性",
+      "锁定",
+      "存量"
+    ],
+    "tensionWith": [
+      "sunk-cost",
+      "real-options"
+    ],
+    "plain": "早年的选择会越滚越大，今天的局面大半是历史攒出来的。"
+  },
+  {
+    "id": "learning-curve",
+    "name": "学习曲线",
+    "nameEn": "Learning Curve",
+    "role": "generate_explanation",
+    "definition": "随着累计产量/练习增加，单位成本或效率按可预测速率改善（经验曲线）。",
+    "appliesWhen": "效率或留存随累计使用量变化、且存在技能/工艺积累机制时。",
+    "failsWhen": "改善来自随机波动或外部因素（均值回归）、或已进入平台期时。",
+    "tags": [
+      "学习曲线",
+      "熟能生巧",
+      "积累",
+      "效率提升",
+      "爬坡"
+    ],
+    "tensionWith": [
+      "sunk-cost",
+      "regression-to-mean"
+    ],
+    "plain": "做得越多越熟练，效率会慢慢上来。"
+  },
+  {
+    "id": "compounding",
+    "name": "复利效应",
+    "nameEn": "Compounding",
+    "role": "generate_explanation",
+    "definition": "增长会自我累积（收益产生收益），长期看，微小持续改进带来非线性回报。",
+    "appliesWhen": "回报可再投入（资金、技能、内容、用户增长）时。",
+    "failsWhen": "增长率不可持续、存在天花板或衰减机制（均值回归、平台期）时。",
+    "tags": [
+      "复利",
+      "长期主义",
+      "积累",
+      "增长",
+      "坚持"
+    ],
+    "tensionWith": [],
+    "plain": "小的好处反复累积，时间长了差距惊人。"
+  },
+  {
+    "id": "second-order-effects",
+    "name": "二阶效应",
+    "nameEn": "Second-Order Effects",
+    "role": "generate_explanation",
+    "definition": "决策不仅有一阶直接后果，还会触发他人反应与系统调整，二阶后果常与直觉相反。",
+    "appliesWhen": "方案会影响他人激励、市场、生态系统时。",
+    "failsWhen": "链式推演过长会退化为空想，应只推 1-2 层并标注为假设。",
+    "tags": [
+      "二阶效应",
+      "然后呢",
+      "连锁反应",
+      "副作用",
+      "间接影响"
+    ],
+    "tensionWith": [],
+    "plain": "每个决定都有「然后呢」，间接后果常比直接后果大。"
+  },
+  {
+    "id": "network-effects",
+    "name": "网络效应",
+    "nameEn": "Network Effects",
+    "role": "generate_explanation",
+    "definition": "产品或服务的价值随使用者数量增加而上升（直接/间接/双边网络效应）。",
+    "appliesWhen": "评估产品增长、平台、社区、通讯类产品时。",
+    "failsWhen": "网络拥挤、质量稀释（反网络效应），或多归属成本低使规模不构成壁垒时。",
+    "tags": [
+      "网络效应",
+      "平台",
+      "用户增长",
+      "生态",
+      "壁垒"
+    ],
+    "tensionWith": [],
+    "plain": "用的人越多，这东西越好用。"
+  },
+  {
+    "id": "regression-to-mean",
+    "name": "均值回归",
+    "nameEn": "Regression to the Mean",
+    "role": "generate_explanation",
+    "definition": "极端表现倾向于向平均水平回归；极端值多半伴随测量噪声或暂时性因素。",
+    "appliesWhen": "解读连续观察中的异常波动（留存、成绩、业绩）时。",
+    "failsWhen": "系统发生结构性变化（相变）时，均值本身在移动。",
+    "tags": [
+      "均值回归",
+      "波动",
+      "偶然",
+      "假改善",
+      "统计"
+    ],
+    "tensionWith": [
+      "learning-curve",
+      "tipping-point"
+    ],
+    "plain": "极端表现之后往往自然回归平常，未必是谁做了干预。"
+  },
+  {
+    "id": "bayesian-updating",
+    "name": "贝叶斯更新",
+    "nameEn": "Bayesian Updating",
+    "role": "verify_hypothesis",
+    "definition": "用新证据按贝叶斯规则更新信念：后验 ∝ 先验 × 证据似然。",
+    "appliesWhen": "有初始判断、且新证据陆续到来，需要量化“新证据改变多少判断”时。",
+    "failsWhen": "证据本身不可靠、或先验被锚定过强拒绝更新（确认偏差）时。",
+    "tags": [
+      "贝叶斯",
+      "先验",
+      "新证据",
+      "概率更新",
+      "改变判断"
+    ],
+    "tensionWith": [
+      "confirmation-bias"
+    ],
+    "plain": "有了新证据，就该按新证据调整原来的判断。"
+  },
+  {
+    "id": "counterfactual-thinking",
+    "name": "反事实思维",
+    "nameEn": "Counterfactual Thinking",
+    "role": "verify_hypothesis",
+    "definition": "通过想象与事实相反的替代情景，分离因果与运气。",
+    "appliesWhen": "需要评估某个决策的因果贡献、或比较“做了 vs 没做”时。",
+    "failsWhen": "反事实构造过于随意（无数可能世界）、沦为“事后诸葛”时。",
+    "tags": [
+      "反事实",
+      "如果当初",
+      "对照",
+      "因果",
+      "归因"
+    ],
+    "tensionWith": [],
+    "plain": "用「如果当初怎样」做个对照，才分得清多少是选择、多少是运气。"
+  },
+  {
+    "id": "premortem",
+    "name": "事前验尸",
+    "nameEn": "Premortem",
+    "role": "verify_hypothesis",
+    "definition": "在行动前预先想象失败已经发生并解释原因，以暴露计划中的盲点（Prospective Hindsight）。",
+    "appliesWhen": "启动重要计划、投资、项目前，团队信心很高时。",
+    "failsWhen": "只停在“想象灾难”而不转化为前置检查清单时。",
+    "tags": [
+      "事前验尸",
+      "死因报告",
+      "防失败",
+      "计划",
+      "盲点"
+    ],
+    "tensionWith": [
+      "hindsight-bias"
+    ],
+    "plain": "行动前先设想失败，把可能的坑提前写下来。"
+  },
+  {
+    "id": "mvp-experiment",
+    "name": "最小可行实验",
+    "nameEn": "Minimum Viable Experiment",
+    "role": "verify_hypothesis",
+    "definition": "以最小成本构建可运行的实验对象，验证价值/增长假设（Build-Measure-Learn）。",
+    "appliesWhen": "假设可被小成本实验证伪、决策可逆时。",
+    "failsWhen": "实验成本高、周期长、或决策不可逆时，应改用其他估值工具。",
+    "tags": [
+      "最小可行",
+      "实验",
+      "验证",
+      "MVP",
+      "试错"
+    ],
+    "tensionWith": [
+      "real-options"
+    ],
+    "plain": "别一次押上全部，先用最小代价验证核心假设。"
+  },
+  {
+    "id": "falsification",
+    "name": "证伪检验",
+    "nameEn": "Falsification",
+    "role": "verify_hypothesis",
+    "definition": "科学陈述必须有可证伪性：能被观察推翻的命题才有信息量。",
+    "appliesWhen": "判断一个说法是否可检验、或设计验证方案时。",
+    "failsWhen": "命题不可检验（价值判断、定义问题）时，证伪标准不适用。",
+    "tags": [
+      "证伪",
+      "可检验",
+      "什么能证明我错",
+      "科学方法"
+    ],
+    "tensionWith": [
+      "confirmation-bias"
+    ],
+    "plain": "先说清楚「什么情况能证明我错」，才知道这事可不可检验。"
+  },
+  {
+    "id": "red-team",
+    "name": "红队反向推演",
+    "nameEn": "Red Team",
+    "role": "verify_hypothesis",
+    "definition": "成立独立于执行团队的反方，系统性寻找方案弱点（源自军事红队）。",
+    "appliesWhen": "决策影响大、执行团队同质且高度一致时。",
+    "failsWhen": "红队只是走过场、没有否决权时，只会制造虚假安全感。",
+    "tags": [
+      "红队",
+      "唱反调",
+      "反对派",
+      "攻击方案",
+      "压力测试"
+    ],
+    "tensionWith": [],
+    "plain": "专门找个人唱反调，比全是赞同的安全得多。"
+  },
+  {
+    "id": "base-rate",
+    "name": "基本比率",
+    "nameEn": "Base Rate",
+    "role": "judge_probability",
+    "definition": "判断个体概率时，应从总体基础概率出发，再用具体信息修正。",
+    "appliesWhen": "有个案生动信息、且存在可得的总体统计时。",
+    "failsWhen": "总体统计与当前个案不属同一参考类时，基础概率会误导。",
+    "tags": [
+      "基本比率",
+      "先验概率",
+      "平均发生率",
+      "统计"
+    ],
+    "tensionWith": [
+      "anchoring",
+      "survivorship-bias"
+    ],
+    "plain": "先看这类事通常的发生率，再谈具体个案。"
+  },
+  {
+    "id": "expected-value",
+    "name": "期望值分析",
+    "nameEn": "Expected Value",
+    "role": "judge_probability",
+    "definition": "期望值 = 各结果的价值 × 概率之和；长期决策按期望值而非单次结果评估。",
+    "appliesWhen": "可列出主要结果及其概率/价值，且决策会重复发生时。",
+    "failsWhen": "概率无法估计、或单次决策的最坏结果不可承受（尾部风险主导）时。",
+    "tags": [
+      "期望值",
+      "概率",
+      "收益",
+      "风险",
+      "算账"
+    ],
+    "tensionWith": [
+      "tail-risk"
+    ],
+    "plain": "算期望：每种结果乘上可能性再加起来，看值不值。"
+  },
+  {
+    "id": "tail-risk",
+    "name": "尾部风险",
+    "nameEn": "Tail Risk",
+    "role": "judge_probability",
+    "definition": "分布尾部的极端稀有事件，其影响常超过所有常规波动之和（黑天鹅）。",
+    "appliesWhen": "后果不可逆、分布肥尾（金融、安全、供应链）时。",
+    "failsWhen": "为极低概率事件过度防御、成本高于其期望损失时。",
+    "tags": [
+      "尾部风险",
+      "黑天鹅",
+      "极端情况",
+      "最坏结果",
+      "保险"
+    ],
+    "tensionWith": [
+      "expected-value"
+    ],
+    "plain": "平均没事不代表安全，极少数极端情况可能直接掀桌。"
+  },
+  {
+    "id": "time-discounting",
+    "name": "时间折现",
+    "nameEn": "Time Discounting",
+    "role": "judge_probability",
+    "definition": "人们倾向于对远期收益/成本打折，且折扣往往过大（现时偏差）。",
+    "appliesWhen": "比较“立即的小回报 vs 延迟的大回报”、评估长期投入时。",
+    "failsWhen": "折现率设定随意、或对象是价值判断（如健康、亲情）时，纯折现会误导。",
+    "tags": [
+      "折现",
+      "短视",
+      "拖延",
+      "长期",
+      "及时行乐"
+    ],
+    "tensionWith": [],
+    "plain": "人天生把眼前的好处看得过重，远期收益要主动折回来算。"
+  },
+  {
+    "id": "opportunity-cost",
+    "name": "机会成本",
+    "nameEn": "Opportunity Cost",
+    "role": "compare_options",
+    "definition": "成本是所放弃的最好替代用途的价值，而不是账面支出。",
+    "appliesWhen": "资源（时间、钱、精力）有多个备选用途时。",
+    "failsWhen": "替代用途不可比（不可通约的价值）时，精确量化反而失真。",
+    "tags": [
+      "机会成本",
+      "放弃",
+      "替代方案",
+      "时间成本",
+      "选择"
+    ],
+    "tensionWith": [],
+    "plain": "每做一个选择，都在放弃另一个更好的可能。"
+  },
+  {
+    "id": "real-options",
+    "name": "实物期权",
+    "nameEn": "Real Options",
+    "role": "compare_options",
+    "definition": "将金融期权思想用于实物投资：在不确定下，延迟、分阶段、小步投入本身有价值。",
+    "appliesWhen": "不确定性高、决策可逆、可以小成本保留选择权时。",
+    "failsWhen": "窗口期会关闭、或“等待”本身的成本超过期权价值时。",
+    "tags": [
+      "实物期权",
+      "期权",
+      "小成本试",
+      "分阶段",
+      "保留选择权"
+    ],
+    "tensionWith": [
+      "sunk-cost",
+      "mvp-experiment"
+    ],
+    "plain": "不确定的时候，先花小钱买「以后还能改主意」的权利。"
+  },
+  {
+    "id": "exit-criteria",
+    "name": "终止标准",
+    "nameEn": "Exit Criteria",
+    "role": "compare_options",
+    "definition": "事前设定的可检验退出条件，用于对抗“继续下去”的惯性（Stop-Loss / Pivot-or-Persevere）。",
+    "appliesWhen": "投入不可逆、且“何时停”将由情绪决定时。",
+    "failsWhen": "标准定得过窄/过宽，或没有绑定观察窗口，就失去约束力。",
+    "tags": [
+      "终止标准",
+      "止损",
+      "退出条件",
+      "什么时候停",
+      "放弃"
+    ],
+    "tensionWith": [
+      "escalation-of-commitment",
+      "concorde-effect"
+    ],
+    "plain": "动手之前先写死什么条件下必须停，免得到时候心软。"
+  },
+  {
+    "id": "decision-tree",
+    "name": "决策树",
+    "nameEn": "Decision Tree",
+    "role": "compare_options",
+    "definition": "用树状图结构化多阶段决策，结合概率与价值倒推（Rollback）最优选择。",
+    "appliesWhen": "决策有明确阶段、分支与可估概率时。",
+    "failsWhen": "分支过多导致虚假精确、概率纯属猜测时，树会“看起来很理性”但无信息量。",
+    "tags": [
+      "决策树",
+      "分支",
+      "倒推",
+      "路径",
+      "结构化决策"
+    ],
+    "tensionWith": [],
+    "plain": "把选择和可能结果画成树，一层层倒推哪个更划算。"
+  },
+  {
+    "id": "feedback-loops",
+    "name": "反馈回路",
+    "nameEn": "Feedback Loops",
+    "role": "analyze_dynamics",
+    "definition": "系统的输出会回流为输入，形成强化（正反馈）或平衡（负反馈）回路。",
+    "appliesWhen": "现象随时间自我强化或自我抑制（口碑、恐慌、通胀、生态）时。",
+    "failsWhen": "把一次性的因果误读成回路、或忽略回路间的延迟时。",
+    "tags": [
+      "反馈回路",
+      "正反馈",
+      "负反馈",
+      "循环",
+      "系统"
+    ],
+    "tensionWith": [
+      "regression-to-mean"
+    ],
+    "plain": "结果会反过来影响原因，形成「越…越…」的循环。"
+  },
+  {
+    "id": "tipping-point",
+    "name": "临界点",
+    "nameEn": "Tipping Point",
+    "role": "analyze_dynamics",
+    "definition": "系统在临界阈值附近发生非线性的、常不可逆的状态跃迁。",
+    "appliesWhen": "现象可能突然爆发（采用率、舆论、生态突变）且观察到加速信号时。",
+    "failsWhen": "把普通波动误读为临界点、或线性外推忽视阈值时。",
+    "tags": [
+      "临界点",
+      "引爆点",
+      "阈值",
+      "突变",
+      "转折"
+    ],
+    "tensionWith": [
+      "regression-to-mean"
+    ],
+    "plain": "有些事过了某个临界点，就会突然变天。"
+  },
+  {
+    "id": "problem-framing",
+    "name": "问题框定",
+    "nameEn": "Problem Framing",
+    "role": "find_problem",
+    "definition": "问题的表述方式（框架）决定了解空间；多数“解不开”其实是“问错了”。",
+    "appliesWhen": "讨论陷入僵局、答案互相矛盾、或“大家都同意但就是没进展”时。",
+    "failsWhen": "问题定义清晰且约束真实时，反复重构只是拖延。",
+    "tags": [
+      "问题框定",
+      "换个问法",
+      "定义问题",
+      "重构",
+      "前提"
+    ],
+    "tensionWith": [],
+    "plain": "很多问题解不开，是因为一开始就问错了。"
+  },
+  {
+    "id": "control-dichotomy",
+    "name": "控制二分法",
+    "nameEn": "Control Dichotomy",
+    "role": "compare_options",
+    "definition": "爱比克泰德的核心练习：判断事物中哪些取决于自己（判断、意愿、行动），哪些不取决于自己（他人、外境、结果），只在能控制的部分用力。",
+    "appliesWhen": "情绪与精力被不可控因素消耗（他人的反应、市场波动、结果好坏）时。",
+    "failsWhen": "把所有责任都推给“不可控”，变成消极回避时；它要求先穷尽自己能做的。",
+    "tags": [
+      "控制",
+      "可控",
+      "放手",
+      "焦虑",
+      "精力",
+      "情绪"
+    ],
+    "tensionWith": [
+      "escalation-of-commitment"
+    ],
+    "plain": "先分清哪些能改、哪些不能改，力气别浪费在不能改的地方。"
+  },
+  {
+    "id": "socratic-questioning",
+    "name": "苏格拉底诘问",
+    "nameEn": "Socratic Questioning",
+    "role": "find_problem",
+    "definition": "通过持续追问定义、前提与证据，暴露思考中的含混与矛盾，直到问题以更清楚的样子出现。",
+    "appliesWhen": "讨论僵住、概念模糊、大家都“感觉对”但说不出理由时。",
+    "failsWhen": "问题本身已有清晰定义与充分证据时，反复诘问只是拖延。",
+    "tags": [
+      "追问",
+      "依据",
+      "定义",
+      "为什么",
+      "前提",
+      "质疑"
+    ],
+    "tensionWith": [
+      "confirmation-bias"
+    ],
+    "plain": "不停追问「你凭什么这么想」，直到问题露出真面目。"
+  },
+  {
+    "id": "golden-mean",
+    "name": "中道",
+    "nameEn": "Golden Mean",
+    "role": "compare_options",
+    "definition": "亚里士多德的实践智慧：德性位于两种极端之间（如勇敢在鲁莽与怯懦之间），具体中点由情境决定。",
+    "appliesWhen": "选项呈现为两个极端、且各有明显代价时。",
+    "failsWhen": "问题需要明确表态或定量优化时，和稀泥反而误事。",
+    "tags": [
+      "中道",
+      "适度",
+      "极端",
+      "权衡",
+      "分寸"
+    ],
+    "tensionWith": [
+      "expected-value"
+    ],
+    "plain": "两个极端之间，通常有一个恰到好处的度。"
+  },
+  {
+    "id": "occams-razor",
+    "name": "奥卡姆剃刀",
+    "nameEn": "Occam's Razor",
+    "role": "generate_explanation",
+    "definition": "在解释力相近时，优先选择假设更少、结构更简单的解释（常被归因于奥卡姆的威廉，其精确表述出自后世）。",
+    "appliesWhen": "出现多个都能自圆其说的解释、需要先取一个继续验证时。",
+    "failsWhen": "简单解释已被证据否定，却仍坚持“简单即正确”时——那会变成偷懒。",
+    "tags": [
+      "简单",
+      "解释",
+      "假设",
+      "剃刀",
+      "奥卡姆"
+    ],
+    "tensionWith": [
+      "bayesian-updating"
+    ],
+    "plain": "两种解释都成立时，先按简单的那个来。"
+  },
+  {
+    "id": "veil-of-ignorance",
+    "name": "无知之幕",
+    "nameEn": "Veil of Ignorance",
+    "role": "compare_options",
+    "definition": "罗尔斯的假设情境：在不知道自己身份与处境的“幕”后，人们会选出更公平的规则。",
+    "appliesWhen": "方案会影响多方利益、你需要检验自己是否偏袒时。",
+    "failsWhen": "把公平凌驾于效率与可行性之上、或各方利益本就完全不同质时。",
+    "tags": [
+      "公平",
+      "立场",
+      "规则",
+      "多方",
+      "偏袒"
+    ],
+    "tensionWith": [
+      "expected-value"
+    ],
+    "plain": "换位思考：如果你可能站在任何一方，你会定什么规则？"
+  },
+  {
+    "id": "pragmatist-test",
+    "name": "实用主义检验",
+    "nameEn": "Pragmatic Test",
+    "role": "verify_hypothesis",
+    "definition": "皮尔士与詹姆斯的思想：一个观念的意义在于它产生的实际差别；若两种说法在实践中毫无区别，争论就没有内容。",
+    "appliesWhen": "陷入概念之争、或需要判断一个说法是否有实际后果时。",
+    "failsWhen": "涉及原则性对错（而不只是效果）的议题时，实用主义会回避是非。",
+    "tags": [
+      "实用",
+      "效果",
+      "差别",
+      "行动",
+      "意义"
+    ],
+    "tensionWith": [
+      "falsification"
+    ],
+    "plain": "别纠结「本质上对不对」，先看它用起来有没有效果。"
+  },
+  {
+    "id": "law-of-large-numbers",
+    "name": "大数定律",
+    "nameEn": "Law of Large Numbers",
+    "role": "judge_probability",
+    "definition": "随着试验次数增加，样本平均值会逐渐接近真实期望；小样本里的波动不代表规律。",
+    "appliesWhen": "根据少量观察（几次成交、几个月数据）判断趋势时。",
+    "failsWhen": "过程本身发生了变化（政策、团队、市场），历史均值不再代表未来时。",
+    "tags": [
+      "样本",
+      "次数",
+      "波动",
+      "运气",
+      "趋势"
+    ],
+    "tensionWith": [
+      "learning-curve"
+    ],
+    "plain": "次数够多，平均才会稳定；几次成败看不出规律。"
+  },
+  {
+    "id": "simpsons-paradox",
+    "name": "辛普森悖论",
+    "nameEn": "Simpson's Paradox",
+    "role": "check_bias",
+    "definition": "分组比较时都呈某一趋势，合并后却出现相反趋势——原因是不同组的人数比例不同。",
+    "appliesWhen": "比较两个方案/两段时间的表现，且样本构成可能不同时。",
+    "failsWhen": "分组本身就有偏（样本不可比），任何真/假差异都可能是选择偏差。",
+    "tags": [
+      "分组",
+      "合并",
+      "比例",
+      "统计陷阱",
+      "对比"
+    ],
+    "tensionWith": [
+      "base-rate"
+    ],
+    "plain": "分组看都在变好，合起来却可能变差——人群比例在捣鬼。"
+  },
+  {
+    "id": "hypothesis-testing",
+    "name": "假设检验",
+    "nameEn": "Hypothesis Testing",
+    "role": "verify_hypothesis",
+    "definition": "先设定“无效应”的虚拟假设，计算观察到当前（或更极端）数据的概率，以此判断证据强度。",
+    "appliesWhen": "有对照、有明确指标，需要判断差异是否只是随机波动时。",
+    "failsWhen": "反复检验、挑指标、挑时段（p-hacking）时，结论几乎必然失真。",
+    "tags": [
+      "检验",
+      "显著性",
+      "p值",
+      "差异",
+      "随机"
+    ],
+    "tensionWith": [
+      "confirmation-bias"
+    ],
+    "plain": "先假设没变化，再看数据像不像意外；像意外不等于一定有效。"
+  },
+  {
+    "id": "confidence-interval",
+    "name": "置信区间",
+    "nameEn": "Confidence Interval",
+    "role": "judge_probability",
+    "definition": "由样本估计出的一个区间；在重复抽样下，约 95% 的此类区间会覆盖真实值（并非“95% 概率真值在里面”）。",
+    "appliesWhen": "只有抽样数据、需要说明不确定程度时。",
+    "failsWhen": "把区间当成“真值一定在里面”的承诺，或忽略样本偏差时。",
+    "tags": [
+      "区间",
+      "范围",
+      "不确定",
+      "误差",
+      "抽样"
+    ],
+    "tensionWith": [
+      "anchoring"
+    ],
+    "plain": "别只记一个数，要记一个范围：真实值大概在里面。"
+  },
+  {
+    "id": "monte-carlo",
+    "name": "蒙特卡洛模拟",
+    "nameEn": "Monte Carlo Simulation",
+    "role": "judge_probability",
+    "definition": "用大量随机抽样来近似复杂系统的结果分布（以蒙特卡洛赌场得名）。",
+    "appliesWhen": "多变量相互作用、没有解析公式、但能写出大致分布时。",
+    "failsWhen": "输入分布本身是瞎猜的——模拟只会把你的假设放大成“精确结果”。",
+    "tags": [
+      "模拟",
+      "分布",
+      "随机",
+      "情景",
+      "最坏情况"
+    ],
+    "tensionWith": [
+      "expected-value"
+    ],
+    "plain": "算不清就随机模拟一万遍，看结果都落在哪。"
+  },
+  {
+    "id": "gamblers-fallacy",
+    "name": "赌徒谬误",
+    "nameEn": "Gambler's Fallacy",
+    "role": "check_bias",
+    "definition": "错误地认为独立随机事件的概率会“自我平衡”（例如连开五次大，就觉得下次该开小）。",
+    "appliesWhen": "观察连续结果、产生“该轮到另一边了”的直觉时。",
+    "failsWhen": "事件之间确实有相关性（如抽签不放回、口碑传播）时，前次结果真的会影响下一次。",
+    "tags": [
+      "连赢",
+      "该轮到",
+      "独立",
+      "随机",
+      "运气"
+    ],
+    "tensionWith": [
+      "regression-to-mean"
+    ],
+    "plain": "连开五次大，下一次也不会因此更可能开小。"
+  }
+]

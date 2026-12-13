@@ -1,0 +1,15 @@
+node_modules
+.next
+out
+dist
+coverage
+.git
+.gitignore
+.github
+.env
+.env.local
+.env.*.local
+*.log
+docs/assets
+_edgeprofile*
+_shot-*.png

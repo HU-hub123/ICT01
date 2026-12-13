@@ -1,0 +1,19 @@
+services:
+  app:
+    build: .
+    image: cognitive-scaffold:1.0.0
+    container_name: cognitive-scaffold
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      ALLOW_PRIVATE_ENDPOINTS: "0"
+      RATE_LIMIT_PER_5MIN: "120"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
