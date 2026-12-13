@@ -1100,24 +1100,36 @@ export class Store {
             }),
           )
           .filter((fact): fact is Fact => Boolean(fact));
-        const factIds = facts.map((fact) => fact.id);
+        const reason =
+          judge.reason || facts[0]?.text || "你补充了会影响判断的信息";
         this.updateSession(session.id, (item) => ({
           ...item,
           facts: mergeFacts(item.facts, facts),
-          pendingUpdate: {
-            reason: judge.reason || facts[0]?.text || "出现了新信息",
-            factIds,
-            createdAt: nowIso(),
-          },
+          pendingUpdate: null,
           updatedAt: nowIso(),
         }));
         this.appendChat(session.id, {
           id: uid("m"),
           type: "sys",
           at: nowIso(),
-          text: `有新情况：${judge.reason || facts[0]?.text || "你补充了信息"}。要更新判断吗？`,
-          action: "update",
+          text: `收到新信息：${reason}。自动更新判断。`,
         });
+        const fresh =
+          this.state.sessions.find((item) => item.id === session.id) ||
+          session;
+        const latest = latestVersion(fresh);
+        if (latest) {
+          await this.runForSession(
+            fresh,
+            {
+              type: "user_message",
+              messageId: userMessage.id,
+              reason,
+            },
+            latest,
+            fresh.facts,
+          );
+        }
       } else if (judge.verdict === "clarify" && judge.clarifyingQuestion) {
         this.appendChat(session.id, {
           id: uid("m"),
@@ -1399,6 +1411,7 @@ export class Store {
     baseVersion: Version | null = null,
     factsOverride?: Fact[],
   ): Promise<void> {
+    if (this.state.runtime.run) return;
     const state = this.state;
     const api = activeProfile(state);
     if (!api) {

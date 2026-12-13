@@ -163,7 +163,7 @@ function ChatPanel() {
         ) : null}
 
         {session?.chat.map((message) => (
-          <ChatItem key={message.id} message={message} session={session} />
+          <ChatItem key={message.id} message={message} />
         ))}
 
         {state.runtime.turn ? (
@@ -244,28 +244,13 @@ function ChatPanel() {
               ? "可以随时停；已经跑完的阶段会保留"
               : "Enter 发送，Shift + Enter 换行"}
           </span>
-          {session?.pendingUpdate ? (
-            <button
-              type="button"
-              className="btn link"
-              onClick={() => store.updateJudgment(session.id)}
-            >
-              有新情况，更新判断
-            </button>
-          ) : null}
         </div>
       </div>
     </aside>
   );
 }
 
-function ChatItem({
-  message,
-  session,
-}: {
-  message: ChatMessage;
-  session: Session;
-}) {
+function ChatItem({ message }: { message: ChatMessage }) {
   const { store, state } = useApp();
 
   if (message.type === "user") {
@@ -319,24 +304,6 @@ function ChatItem({
   return (
     <div className="sysline">
       <span>{message.text}</span>
-      {message.action === "update" && session.pendingUpdate ? (
-        <span className="row" style={{ gap: 6 }}>
-          <button
-            type="button"
-            className="btn link"
-            onClick={() => void store.updateJudgment(session.id)}
-          >
-            更新判断
-          </button>
-          <button
-            type="button"
-            className="btn link"
-            onClick={() => store.dismissPendingUpdate(session.id)}
-          >
-            先不更新
-          </button>
-        </span>
-      ) : null}
       {message.action === "rerun" ? (
         <button
           type="button"
@@ -538,31 +505,6 @@ function CanvasPanel() {
                   disabled={running}
                 >
                   基于这一版更新
-                </button>
-              </span>
-            </div>
-          ) : null}
-
-          {session.pendingUpdate && !isOld ? (
-            <div className="canvas-banner pending">
-              <span>
-                有新情况待更新：{session.pendingUpdate.reason}
-              </span>
-              <span className="row" style={{ marginLeft: "auto", gap: 6 }}>
-                <button
-                  type="button"
-                  className="btn link"
-                  onClick={() => void store.updateJudgment(session.id)}
-                  disabled={running}
-                >
-                  更新判断
-                </button>
-                <button
-                  type="button"
-                  className="btn link"
-                  onClick={() => store.dismissPendingUpdate(session.id)}
-                >
-                  先不更新
                 </button>
               </span>
             </div>

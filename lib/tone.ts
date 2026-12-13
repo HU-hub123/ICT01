@@ -129,10 +129,27 @@ export function detectScene(...texts: Array<string | null | undefined>): Scene {
 
 const HYPOTHETICAL = /(如果|假如|要是|万一|假设|倘若|的话)/;
 
+const MODAL = /(可能|也许|大概|应该会|倾向于|偏向|更想)/;
+const HARD_FINAL =
+  /(决定了|确定了|定了|已经|最后选了|最终选了|选好了|选择了|不纠结了|想清楚了)/;
+
 const DECISION_PATTERNS: Array<RegExp> = [
-  /(?:我)?(?:最后|还是|已经|决定了|想好了)?\s*(?:决定|选择|选)(?:了|下来|好)?\s*([^，。！？,.!?\n]{1,30})/,
-  /(?:我)?(?:已经|最后|还是)?\s*(?:辞职|入职|报名|放弃|分手|结婚|搬家|退学|接了|拒了|去了|留了|定了)/,
-  /(?:定下来了|不纠结了|想清楚了|就这么定了)/,
+  // 最后/最终/确定/还是 + 选/去/留/接/拒
+  /(?:我)?(?:最后|最终|确定|还是)\s*(?:决定|选择|选|去|留|接|拒)\s*(?:了|下来|好)?\s*([^，。！？,.!?\n]{0,30})/,
+  // 决定/选择 + 内容 + 了/吧/下来（例如“我决定接这个 offer 了”）
+  /(?:我)?(?:决定|选择)\s*(?:了)?\s*([^，。！？,.!?\n]{1,30}?)\s*(?:了|吧|下来)/,
+  // 我选了 X
+  /(?:我)?(?:选|选择)\s*了\s*([^，。！？,.!?\n]{1,30})/,
+  // 我决定/选择 + 去/留/接/拒 + X
+  /(?:我)?(?:决定|选择)\s*(?:了)?\s*(?:选|去|留|接|拒)\s*([^，。！？,.!?\n]{1,20})/,
+  // 决定了/定了/想清楚了 + 选 X
+  /(?:我)?(?:决定了|定了|想清楚了)[，,]?\s*(?:就)?\s*(?:选|去|留|接|拒)\s*([^，。！？,.!?\n]{1,20})/,
+  // 就选 X 了 / 就选 X（祈使式收尾）
+  /就\s*(?:选|去|留|接|拒)\s*([^，。！？,.!?\n]{1,20})\s*(?:了|吧)?\s*$/,
+  // 已经辞职/入职/...
+  /(?:我)?(?:已经|最后|最终)\s*(?:辞职|入职|报名|放弃|分手|结婚|搬家|退学|接了|拒了|去了|留了)/,
+  // 定下来了/不纠结了
+  /(?:定下来了|就这么定了|不纠结了)/,
 ];
 
 export interface DecisionSignal {
@@ -140,20 +157,35 @@ export interface DecisionSignal {
   choice: string;
 }
 
+const EMPTY_CHOICE =
+  /^(很久|好久|半天|一天|两天|困难|不出来|再想想|一下|什么|哪个)$/;
+
 export function detectDecisionMade(text: string): DecisionSignal {
   const source = String(text || "").trim();
   if (!source) return { made: false, choice: "" };
-  // 带问号、或在问“要不要/该不该”的，是在咨询，不是在宣布决定。
-  if (/[?？]$/.test(source) || /(要不要|该不该|是不是|好不好|行不行|选哪个|怎么选)/.test(source)) {
+  // 明确的咨询问句，不是宣布决定。
+  if (/(要不要|该不该|是不是|好不好|行不行|选哪个|怎么选)/.test(source)) {
+    return { made: false, choice: "" };
+  }
+  // “可能/倾向于/更想”这种偏向，不是最终选择。
+  if (MODAL.test(source) && !HARD_FINAL.test(source)) {
     return { made: false, choice: "" };
   }
 
   for (const pattern of DECISION_PATTERNS) {
     const match = pattern.exec(source);
     if (!match) continue;
-    const before = source.slice(Math.max(0, (match.index ?? 0) - 8), match.index ?? 0);
+    const before = source.slice(
+      Math.max(0, (match.index ?? 0) - 8),
+      match.index ?? 0,
+    );
     if (HYPOTHETICAL.test(before)) continue;
-    const choice = (match[1] || "").replace(/^[，,。.\s]+/, "").trim();
+    let choice = (match[1] || "")
+      .replace(/^[，,。.\s]+/, "")
+      .replace(/[了了吧呢啊呀\s]+$/, "")
+      .trim();
+    if (/[?？]$/.test(choice)) continue;
+    if (EMPTY_CHOICE.test(choice)) choice = "";
     return { made: true, choice: choice.slice(0, 30) };
   }
   return { made: false, choice: "" };
