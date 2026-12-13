@@ -2591,3 +2591,27 @@ body { line-height: 1.7; }
 @media (max-width: 900px) {
   .situation-grid { grid-template-columns: 1fr; }
 }
+
+/* ===== pending first judgment ===== */
+.pending-panel {
+  max-width: 640px;
+  margin: 12vh auto 0;
+  text-align: center;
+}
+.pending-title {
+  font-family: var(--font-serif);
+  font-size: 26px;
+  font-weight: 600;
+  margin: 10px 0 6px;
+  color: var(--ink);
+}
+.pending-question {
+  margin: 14px 0;
+  padding: 12px 14px;
+  border-left: 3px solid var(--accent);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  text-align: left;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}

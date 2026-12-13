@@ -165,6 +165,7 @@ describe("四阶段流水线", () => {
           "我在绵阳上大学，家在简阳，元旦我从12.31放四天假，1.11考c语言，1.15考高数。元旦要不要回家？",
         facts: [],
         sessionId: "s1",
+        context: "后续补充：单程大概两个小时，来回四个小时。",
         parentVersionId: null,
         versionIndex: 1,
         trigger: { type: "initial", messageId: null, reason: "" },
@@ -190,6 +191,10 @@ describe("四阶段流水线", () => {
     expect(version.spine.judgment).toContain("时间线");
     expect(version.mode).toBe("full");
     expect(version.degraded).toBe(false);
+    const factsCall = calls.find((call) => call.stage === "facts");
+    expect(
+      (factsCall?.payload as Record<string, unknown> | undefined)?.context,
+    ).toContain("单程大概两个小时");
   });
 
   it("小模型走三步精简流程", async () => {

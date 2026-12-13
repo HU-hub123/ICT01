@@ -51,6 +51,7 @@ export interface PipelineInput {
   facts: Fact[];
   sessionId: string;
   domain?: string;
+  context?: string;
   parentVersionId: string | null;
   versionIndex: number;
   trigger: Version["trigger"];
@@ -161,7 +162,7 @@ export async function runPipeline(
   input: PipelineInput,
   hooks: PipelineHooks,
 ): Promise<Version> {
-  const { api, question, profile, customAngles, scene } = input;
+  const { api, question, profile, customAngles, scene, context } = input;
   const { signal } = hooks;
   const tier = resolveTier(api);
   const defs = stagesFor(tier);
@@ -240,6 +241,7 @@ export async function runPipeline(
         invented: Angle[];
       }>(api, "plan", {
         question,
+        context,
         facts: factTexts,
         derived: derived.promptBlock,
         candidates: candidatesForPrompt,
@@ -256,6 +258,7 @@ export async function runPipeline(
     factsRecap = await runStage(0, async () => {
       const result = await callStage<FactsRecap>(api, "facts", {
         question,
+        context,
         facts: factTexts,
         derived: derived.promptBlock,
         situation,
@@ -272,6 +275,7 @@ export async function runPipeline(
         invented: Angle[];
       }>(api, "select", {
         question,
+        context,
         facts: factTexts,
         derived: derived.promptBlock,
         factsRecap,
@@ -332,6 +336,7 @@ export async function runPipeline(
         "args",
         {
           question,
+          context,
           facts: factTexts,
           derived: derived.promptBlock,
           factsRecap,
@@ -357,6 +362,7 @@ export async function runPipeline(
     composed = await runStage(composeStageIndex, async () => {
       const response = await callStage<ComposeResult>(api, "compose", {
         question,
+        context,
         facts: factTexts,
         derived: derived.promptBlock,
         factsRecap,

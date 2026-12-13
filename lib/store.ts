@@ -931,29 +931,70 @@ export class Store {
     const clean = clampText(text, 8000);
     if (!clean) return;
     const state = this.state;
-    const profile = activeProfile(state);
-    if (!profile) {
-      this.openSettings();
-      this.warn("先填一个 API Key，才能开始推演");
-      return;
-    }
     if (state.runtime.run) {
       this.warn("正在推演，等这一版完成再发");
       return;
     }
     const session = activeSession(state);
-    if (!session || !session.versions.length) {
+    if (!session || (!session.versions.length && !session.chat.length)) {
       await this.startSession(clean);
+      return;
+    }
+    if (!session.versions.length) {
+      await this.resumePending(session, clean);
       return;
     }
     await this.chat(session, clean);
   }
 
+  private isRetryText(text: string): boolean {
+    return /^(继续|重试|再试一次|再试试|接着|继续判断|重新生成|重新判断|再来一次)[。！!？?\s]*$/.test(
+      text.trim(),
+    );
+  }
+
+  private pendingContext(session: Session): string {
+    const users = session.chat.filter((message) => message.type === "user");
+    return users
+      .slice(1)
+      .map((message) => message.text)
+      .filter((text) => !this.isRetryText(text))
+      .join("\n")
+      .slice(-4000);
+  }
+
+  private async resumePending(
+    session: Session,
+    text: string,
+    options: { append?: boolean } = {},
+  ): Promise<void> {
+    const value = clampText(text, 8000);
+    if (value && options.append !== false) {
+      this.appendChat(session.id, {
+        id: uid("m"),
+        type: "user",
+        at: nowIso(),
+        text: value,
+      });
+    }
+    const fresh =
+      this.state.sessions.find((item) => item.id === session.id) || session;
+    const context = this.pendingContext(fresh);
+    await this.runForSession(
+      fresh,
+      {
+        type: "user_message",
+        messageId: fresh.chat[fresh.chat.length - 1]?.id || null,
+        reason: context ? "带着后续补充，重新生成判断" : "继续上一次判断",
+      },
+      null,
+      fresh.facts,
+      context,
+    );
+  }
+
   private async startSession(question: string): Promise<void> {
     const state = this.state;
-    const current = activeSession(state);
-    const reuse =
-      current && !current.versions.length ? current : null;
     const userMessage: ChatMessage = {
       id: uid("m"),
       type: "user",
@@ -962,41 +1003,26 @@ export class Store {
     };
     const scene = detectScene(question);
     const domain = detectDomain(question);
-    const session: Session = reuse
-      ? {
-          ...reuse,
-          question,
-          title: question.slice(0, 40),
-          scene,
-          domain,
-          facts: [],
-          chat: [userMessage],
-          updatedAt: nowIso(),
-        }
-      : {
-          id: uid("s"),
-          question,
-          title: question.slice(0, 40),
-          createdAt: nowIso(),
-          updatedAt: nowIso(),
-          scene,
-          domain,
-          facts: [],
-          chat: [userMessage],
-          versions: [],
-          currentVersionId: null,
-          baseVersionId: null,
-          pendingUpdate: null,
-          deletedAt: null,
-        };
+    const session: Session = {
+      id: uid("s"),
+      question,
+      title: question.slice(0, 40),
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+      scene,
+      domain,
+      facts: [],
+      chat: [userMessage],
+      versions: [],
+      currentVersionId: null,
+      baseVersionId: null,
+      pendingUpdate: null,
+      deletedAt: null,
+    };
 
     this.set((prev) => ({
       ...prev,
-      sessions: reuse
-        ? prev.sessions.map((item) =>
-            item.id === session.id ? session : item,
-          )
-        : [session, ...prev.sessions],
+      sessions: [session, ...prev.sessions],
       activeSessionId: session.id,
       view: "judge",
       ui: {
@@ -1023,7 +1049,7 @@ export class Store {
     };
     const version = latestVersion(session);
     if (!version) {
-      await this.startSession(text);
+      await this.resumePending(session, text);
       return;
     }
     const scene = detectScene(session.question, text);
@@ -1401,7 +1427,7 @@ export class Store {
       .find((message) => message.type === "user");
     if (!lastUser) return;
     if (!session.versions.length) {
-      await this.startSession(lastUser.text);
+      await this.resumePending(session, "", { append: false });
       return;
     }
     await this.updateJudgment(session.id);
@@ -1421,6 +1447,7 @@ export class Store {
     trigger: Version["trigger"],
     baseVersion: Version | null = null,
     factsOverride?: Fact[],
+    context?: string,
   ): Promise<void> {
     if (this.state.runtime.run) return;
     const state = this.state;
@@ -1491,6 +1518,7 @@ export class Store {
           facts: factsOverride || session.facts,
           sessionId: session.id,
           domain: session.domain,
+          context,
           parentVersionId: baseVersion?.id || null,
           versionIndex: (session.versions.at(-1)?.index || 0) + 1,
           trigger,

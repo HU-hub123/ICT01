@@ -130,7 +130,9 @@ function ChatPanel() {
   const placeholder =
     !session || session.chat.length === 0
       ? "写下你在犹豫的事"
-      : "补充新情况，或者追问";
+      : !current
+        ? "补充信息，或输入“继续”"
+        : "补充新情况，或者追问";
 
   return (
     <aside className="chat-col" aria-label="对话">
@@ -195,8 +197,17 @@ function ChatPanel() {
             <span>
               {current
                 ? `对话基于第 ${current.index} 版`
-                : "先说清问题，我来拆"}
+                : "判断还没生成，问题已保留"}
             </span>
+            {!current && !busy ? (
+              <button
+                type="button"
+                className="btn link"
+                onClick={() => void store.retryLast()}
+              >
+                继续生成
+              </button>
+            ) : null}
           </div>
         ) : null}
 
@@ -429,6 +440,64 @@ function CanvasPanel() {
   }, [session?.id, version?.id]);
 
   if (!session || !version) {
+    if (session && !version) {
+      const api = activeProfile(state);
+      const lastError = [...session.chat]
+        .reverse()
+        .find((message) => message.type === "error");
+      return (
+        <section className="canvas-col" aria-label="判断">
+          <div className="canvas-scroll scroll">
+            <div className="canvas-in">
+              <div className="canvas-empty pending-panel">
+                <div className="row" style={{ justifyContent: "center" }}>
+                  <span className={`chip scene-${session.scene}`}>
+                    {sceneLabel(session.scene)}
+                  </span>
+                </div>
+                <h2 className="pending-title">这次判断还没生成</h2>
+                <p className="mut-sm">
+                  问题已经保留在左侧，不用重新输入。断网、没填 Key，或者接口报错之后，可以在这里继续。
+                </p>
+                <blockquote className="pending-question">
+                  {session.question}
+                </blockquote>
+                {lastError ? (
+                  <div className="errbox" style={{ textAlign: "left" }}>
+                    <span>{lastError.text}</span>
+                  </div>
+                ) : null}
+                <div
+                  className="row"
+                  style={{ justifyContent: "center", gap: 8 }}
+                >
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => void store.retryLast()}
+                    disabled={running || !api}
+                  >
+                    {running ? "正在生成…" : "继续生成判断"}
+                  </button>
+                  {!api ? (
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => store.openSettings()}
+                    >
+                      先填 API Key
+                    </button>
+                  ) : null}
+                </div>
+                <p className="mut-sm" style={{ marginTop: 10 }}>
+                  也可以直接在左侧补充新信息，会带着原问题一起重试。
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    }
     return (
       <section className="canvas-col" aria-label="判断">
         <div className="canvas-scroll scroll">
