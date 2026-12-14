@@ -217,6 +217,18 @@ docker run --rm -p 3000:3000 \
 
 打开 `http://localhost:3000`，健康检查 `GET /api/health`。
 
+### 当前在线（华为云）
+
+- 地址：<http://1.92.122.121/>
+- 区域：华北-北京四（cn-north-4）
+- 规格：ECS `c7.large.2`（2 vCPU / 4 GB），40 GB SSD，5 Mbit 按流量 EIP
+- 运行：Nginx 80 → Node 22 standalone（systemd `cognitive-scaffold.service`）
+- 健康检查：<http://1.92.122.121/api/health>
+
+更新方式：本地 `npm run build` → 打包 `.next/standalone` + `.next/static` + `public` → 上传到 `/opt/cognitive-scaffold` → `systemctl restart cognitive-scaffold`。
+
+> 当前是 HTTP 演示地址。模型 API Key 会经过浏览器→服务器→厂商，正式公开使用前应换成 HTTPS 域名。
+
 ### 华为云 ECS
 
 仓库已带 `Dockerfile`、`docker-compose.yml` 和 `docs/DEPLOY-HUAWEI.md`。两种方式：
