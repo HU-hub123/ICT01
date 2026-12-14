@@ -1522,7 +1522,7 @@ export class Store {
     ]);
     this.endResearch();
     if (!first) {
-      void request.then((late) => {
+      void request.then(async (late) => {
         if (!late) return;
         const current = this.state.sessions.find(
           (item) => item.id === session.id,
@@ -1535,6 +1535,36 @@ export class Store {
           text: late.summary || "查到几条来源。",
           research: late,
         });
+        const latest = latestVersion(current);
+        if (!latest) return;
+        const note = [
+          late.summary,
+          ...late.sources.map(
+            (source) =>
+              `- ${source.title} ${source.url}${source.snippet ? `：${source.snippet}` : ""}`,
+          ),
+        ]
+          .filter(Boolean)
+          .join("\n")
+          .slice(0, 2000);
+        const judge = await this.judgeMessage(
+          current,
+          `补充资料：\n${note}`,
+          latest,
+        );
+        if (judge && this.shouldUpdate(judge)) {
+          await this.runForSession(
+            current,
+            {
+              type: "user_message",
+              messageId: null,
+              reason: "联网资料补充",
+            },
+            latest,
+            current.facts,
+            `联网资料：\n${note}`,
+          );
+        }
       });
     }
     return first;

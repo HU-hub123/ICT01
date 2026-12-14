@@ -20,6 +20,9 @@ const BUSY_LINES = [
   "翻到一页。",
 ];
 
+/** 主题接口：之后华为赛题只换这一层，不动鲸鱼模型。 */
+const MASCOT_THEME: "deepseek" | "huawei" = "deepseek";
+
 /**
  * 页面右下角的小鲸鱼。
  *
@@ -155,7 +158,7 @@ export function Mascot() {
   }
 
   return (
-    <div className="mascot" aria-label="小鲸鱼">
+    <div className="mascot" aria-label="小鲸鱼" data-theme={MASCOT_THEME}>
       {bubbleOpen && bubble ? (
         <button
           type="button"
