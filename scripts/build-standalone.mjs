@@ -83,8 +83,6 @@ const html = `<!doctype html>
 
 const target = path.join(outDir, "认知脚手架-分享版.html");
 fs.writeFileSync(target, html, "utf8");
-fs.writeFileSync(path.join(outDir, "认知脚手架-分享版-v1.0.html"), html, "utf8");
-fs.writeFileSync(path.join(outDir, "index.html"), html, "utf8");
 console.log(
   `share build: ${target} (${(Buffer.byteLength(html) / 1024).toFixed(1)} KB)`,
 );
