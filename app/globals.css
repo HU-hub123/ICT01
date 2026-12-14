@@ -1684,7 +1684,7 @@ a {
 .rec q {
   font-size: var(--fs-md);
   color: var(--ink);
-  quotes: "銆? "銆?;
+  quotes: "「" "」";
   font-weight: 500;
   line-height: 1.6;
   display: block
@@ -2873,8 +2873,19 @@ body { line-height: 1.7; }
   list-style: none;
 }
 .research-snippet summary::-webkit-details-marker { display: none; }
-.research-snippet summary::before { content: "鈻?"; }
-.research-snippet[open] summary::before { content: "鈻?"; }
+.research-snippet summary::before {
+  content: "";
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-left: 4px solid currentColor;
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+  margin-right: 5px;
+  vertical-align: 1px;
+  transition: transform .15s;
+}
+.research-snippet[open] summary::before { transform: rotate(90deg); }
 
 /* ===== mascot ===== */
 .mascot {
