@@ -28,6 +28,24 @@ type Draft = {
   tier: ApiProfile["tier"];
 };
 
+type CloudResponse = {
+  ok?: boolean;
+  error?: string;
+  code?: string;
+  payload?: string;
+  updatedAt?: string;
+};
+
+// 503 既可能是“没配置”，也可能是 RDS 暂时不可用；后者展示服务端的友好提示。
+function unavailableMessage(data: CloudResponse | null): string {
+  return data?.code === "STORE_UNAVAILABLE" && data.error
+    ? data.error
+    : "云同步未启用（未配置 RDS/Redis）";
+}
+
+// 与 lib/server/cloud-store.ts 的校验保持一致；不在客户端引入服务端模块。
+const SYNC_CODE_RE = /^[A-Za-z0-9_-]{6,32}$/;
+
 export function SettingsDialog() {
   const { store, state } = useApp();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -38,6 +56,9 @@ export function SettingsDialog() {
   const [testing, setTesting] = useState(false);
   const [loadingModels, setLoadingModels] = useState(false);
   const [importMessage, setImportMessage] = useState("");
+  const [cloudCode, setCloudCode] = useState("");
+  const [cloudBusy, setCloudBusy] = useState<"upload" | "restore" | null>(null);
+  const [cloudMessage, setCloudMessage] = useState("");
 
   const profiles = state.apiProfiles;
   const active = activeProfile(state);
@@ -246,6 +267,85 @@ export function SettingsDialog() {
     const result = store.importBackup(text);
     setImportMessage(result.message);
     if (result.ok) store.warn(result.message);
+  }
+
+  async function uploadToCloud() {
+    if (cloudBusy) return;
+    const code = cloudCode.trim();
+    if (!SYNC_CODE_RE.test(code)) {
+      setCloudMessage("同步口令需为 6–32 位字母、数字、下划线或短横线。");
+      return;
+    }
+    setCloudBusy("upload");
+    setCloudMessage("上传中…");
+    try {
+      // 云端备份一律不含 API Key，不受“包含 API Key”勾选影响。
+      const { content } = store.exportBackup(false);
+      const response = await fetch("/api/cloud-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, payload: content }),
+      });
+      const data = (await response
+        .json()
+        .catch(() => null)) as CloudResponse | null;
+      if (response.status === 503) {
+        setCloudMessage(unavailableMessage(data));
+        return;
+      }
+      if (!response.ok || !data?.ok) {
+        setCloudMessage(data?.error || `上传失败（HTTP ${response.status}）`);
+        return;
+      }
+      setCloudMessage(`已上传到华为云 RDS（口令 ${code}）`);
+    } catch {
+      setCloudMessage("上传失败：网络不通，稍后再试。");
+    } finally {
+      setCloudBusy(null);
+    }
+  }
+
+  async function restoreFromCloud() {
+    if (cloudBusy) return;
+    const code = cloudCode.trim();
+    if (!SYNC_CODE_RE.test(code)) {
+      setCloudMessage("同步口令需为 6–32 位字母、数字、下划线或短横线。");
+      return;
+    }
+    setCloudBusy("restore");
+    setCloudMessage("读取中…");
+    try {
+      const response = await fetch(
+        `/api/cloud-sync?code=${encodeURIComponent(code)}`,
+        { method: "GET", cache: "no-store" },
+      );
+      const data = (await response
+        .json()
+        .catch(() => null)) as CloudResponse | null;
+      if (response.status === 503) {
+        setCloudMessage(unavailableMessage(data));
+        return;
+      }
+      if (response.status === 404) {
+        setCloudMessage(data?.error || "没有找到这个同步口令对应的备份。");
+        return;
+      }
+      if (!response.ok || !data?.ok || typeof data.payload !== "string") {
+        setCloudMessage(data?.error || `恢复失败（HTTP ${response.status}）`);
+        return;
+      }
+      const result = store.importBackup(data.payload);
+      if (result.ok) {
+        setCloudMessage(`已从云端恢复：${result.message}`);
+        store.warn(result.message);
+      } else {
+        setCloudMessage(result.message);
+      }
+    } catch {
+      setCloudMessage("恢复失败：网络不通，稍后再试。");
+    } finally {
+      setCloudBusy(null);
+    }
   }
 
   return (
@@ -554,6 +654,67 @@ export function SettingsDialog() {
             清空本地数据
           </button>
           <span className="mut-sm">占用约 {formatBytes(bytes)}</span>
+        </div>
+
+        <div
+          className="api-card"
+          style={{
+            flexDirection: "column",
+            alignItems: "stretch",
+            gap: 8,
+            marginTop: 14,
+          }}
+        >
+          <div className="row" style={{ gap: 8 }}>
+            <h4 className="section-title" style={{ margin: 0, fontSize: 14 }}>
+              华为云同步（RDS + Redis）
+            </h4>
+            <span className="chip">可选</span>
+          </div>
+          <p className="mut-sm" style={{ margin: 0 }}>
+            云端只保存判断/记忆备份，不含 API Key；同步口令由你自己保管，用于取回数据。
+          </p>
+          <div className="row" style={{ gap: 8 }}>
+            <input
+              className="input"
+              value={cloudCode}
+              placeholder="6–32 位字母数字"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={32}
+              disabled={Boolean(cloudBusy)}
+              aria-label="同步口令"
+              style={{ flex: 1, minWidth: 180 }}
+              onChange={(event) => {
+                setCloudCode(event.target.value);
+                if (cloudMessage) setCloudMessage("");
+              }}
+            />
+            <button
+              type="button"
+              className="btn sm primary"
+              onClick={() => void uploadToCloud()}
+              disabled={Boolean(cloudBusy)}
+            >
+              {cloudBusy === "upload" ? "上传中…" : "上传到云端"}
+            </button>
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => void restoreFromCloud()}
+              disabled={Boolean(cloudBusy)}
+            >
+              {cloudBusy === "restore" ? "恢复中…" : "从云端恢复"}
+            </button>
+          </div>
+          <p className="field-hint" style={{ margin: 0 }}>
+            口令只能用字母、数字、下划线、短横线；云端不含 API Key，恢复后需要重新填写 Key；同一口令再次上传会覆盖云端旧备份。
+          </p>
+          {cloudMessage ? (
+            <p className="mut-sm" role="status" style={{ margin: 0 }}>
+              {cloudMessage}
+            </p>
+          ) : null}
         </div>
       </section>
 

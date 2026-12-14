@@ -2,6 +2,21 @@
 
 所有 notable changes 记录在这里。版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### Added
+
+- 华为云云同步（可选，RDS MySQL + DCS Redis）：在“设置 → 数据”里用自选的 6–32 位同步口令把判断/记忆备份上传到 RDS，换浏览器后用同一口令恢复。
+- 云同步接口 `POST /api/cloud-sync`（`{ code, payload }`）与 `GET /api/cloud-sync?code=...`；首次上传自动建表 `cloud_snapshots`；Redis 用作 300 秒缓存和按 IP 限流，Redis 不可用时退回进程内限流。
+- 云同步固定使用 `exportBackup(false)`，**永不包含 API Key**；`exportBackup` 新增可选布尔参数覆盖“包含 API Key”勾选，原有文件导出行为不变。
+- 未配置 `RDS_HOST / RDS_USER / RDS_PASSWORD / RDS_DATABASE / REDIS_HOST` 时功能自动关闭：接口返回 503，设置页提示“云同步未启用”。
+- 新增服务端依赖 `mysql2`、`ioredis`；`.env.example`、`docs/DEPLOY-HUAWEI.md`、README 补充云同步配置与部署说明。
+
+### Changed
+
+- 设置页“数据”区新增“华为云同步（RDS + Redis）”区块（上传到云端 / 从云端恢复），上传前提示口令规则，操作期间禁用按钮。
+- `RATE_LIMIT_PER_5MIN` 同时用于云同步上传限流（默认 5 分钟 120 次）。
+
 ## [1.0.0] - 2026-12-13
 
 首个可部署版本。基于 V5 单文件版重建为 Next.js 15 全栈，并解决 8 条真实使用问题。

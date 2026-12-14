@@ -176,12 +176,45 @@ python scripts/destroy.py --workdir <APP_REPO_PATH>/.auto-deploy/terraform --aut
 | `HOSTNAME` | `0.0.0.0` | 容器内监听地址（Dockerfile 已设） |
 | `ALLOW_PRIVATE_ENDPOINTS` | `0` | 是否允许访问 localhost/内网模型；生产保持 0 |
 | `RATE_LIMIT_PER_5MIN` | `120` | 每 IP 5 分钟模型请求上限 |
+| `RDS_HOST` | - | 云同步（可选）：RDS MySQL 8.0 内网地址 |
+| `RDS_PORT` | `3306` | 云同步（可选）：RDS 端口 |
+| `RDS_USER` | - | 云同步（可选）：RDS 用户，如 `cs_sync`，需对目标库有建表/读写权限 |
+| `RDS_PASSWORD` | - | 云同步（可选）：RDS 密码，只放服务器环境变量 |
+| `RDS_DATABASE` | - | 云同步（可选）：RDS 数据库，如 `cognitive` |
+| `REDIS_HOST` | - | 云同步（可选）：DCS Redis 6.0 内网地址 |
+| `REDIS_PORT` | `6379` | 云同步（可选）：Redis 端口 |
+| `REDIS_PASSWORD` | - | 云同步（可选）：Redis 密码；实例未开认证可不填 |
+| `REDIS_USERNAME` | - | 云同步（可选）：Redis ACL 用户名 |
 
 **不需要**在服务端配置模型 API Key：Key 由使用者在浏览器里填，随请求转发。
 
+云同步是可选功能：`RDS_HOST`、`RDS_USER`、`RDS_PASSWORD`、`RDS_DATABASE`、`REDIS_HOST` 缺任意一个时自动关闭，`/api/cloud-sync` 返回 503。
+
 ---
 
-## 4. 反向代理（可选）
+## 4. 云同步（RDS + Redis，可选）
+
+配置后，用户可以在 **设置 → 数据 → 华为云同步（RDS + Redis）** 里自选一个 6–32 位同步口令，把判断/记忆备份上传到 RDS，之后凭同一口令取回。不配置时功能自动关闭：设置页提示“云同步未启用”，接口返回 503。
+
+- **环境变量**：`RDS_HOST`、`RDS_PORT`（默认 `3306`）、`RDS_USER`、`RDS_PASSWORD`、`RDS_DATABASE`、`REDIS_HOST`、`REDIS_PORT`（默认 `6379`）、`REDIS_PASSWORD`、`REDIS_USERNAME`。必填项与说明见第 3 节。真实地址与密码只通过服务器环境变量（systemd / `docker run -e` / compose `env_file`）注入，不要写进仓库、镜像、`docker-compose.yml` 或部署报告。
+- **数据表**：首次上传时自动执行（幂等），无需手动迁移：
+
+  ```sql
+  CREATE TABLE IF NOT EXISTS cloud_snapshots (
+    code VARCHAR(64) PRIMARY KEY,
+    payload LONGTEXT NOT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  ```
+
+  RDS 用户（如 `cs_sync`）需要有 `CREATE` 权限；若没有，请由 DBA 先在 `cognitive` 库执行上面的 SQL（应用检测到无建表权限时会退化为检查表是否已存在），并确保该用户对 `cloud_snapshots` 有 `SELECT / INSERT / UPDATE` 权限。
+- **绝不包含 API Key**：云同步固定使用 `exportBackup(false)`，即使本地勾选了“包含 API Key”，上传到云端的也只有判断/记忆/接口配置（Key 字段为空）。同步口令由用户自己保管，同一口令再次上传会覆盖旧备份，忘记口令无法找回。
+- **行为与限制**：单份备份上限 2 MiB；Redis 只做 300 秒缓存和按 IP 限流（`RATE_LIMIT_PER_5MIN`，默认 5 分钟 120 次）；Redis 不可用时自动退回进程内限流，不影响 RDS 读写。RDS 与 Redis 使用内网地址，安全组只放行 ECS，不要对公网开放 `3306/6379`。
+- **部署提醒**：新增环境变量后要重启服务（`systemctl restart cognitive-scaffold` 或重建容器）才生效；上线后在设置页做一次“上传 → 清空本地数据 → 用口令恢复”的验证；未配置时确认 `/api/cloud-sync` 返回 503 且页面提示“云同步未启用”。演示结束及时销毁或停止 RDS/Redis，避免持续计费。
+
+---
+
+## 5. 反向代理（可选）
 
 如果要绑域名 / HTTPS，在 ECS 上装 Nginx：
 
@@ -207,7 +240,7 @@ SSE 卡住/一次性吐出，通常是 Nginx `proxy_buffering on` 或云厂商 L
 
 ---
 
-## 5. 验收清单
+## 6. 验收清单
 
 - [ ] `GET /api/health` 返回 `ok: true`
 - [ ] 首页能打开，顶部显示“未接模型”
@@ -219,10 +252,11 @@ SSE 卡住/一次性吐出，通常是 Nginx `proxy_buffering on` 或云厂商 L
 - [ ] 账本里能复盘、能看到待验证假设
 - [ ] 刷新页面后数据还在（同一浏览器）
 - [ ] 导出备份默认不含 Key
+- [ ] （可选）配置 RDS/Redis 后，设置页能上传并用同一口令恢复；云端备份不含 API Key；未配置时提示“云同步未启用”
 
 ---
 
-## 6. 常见问题
+## 7. 常见问题
 
 **Q：打开页面一直转圈？**  
 A：看容器日志；确认 `PORT=3000`、安全组放行 3000、`docker ps` 状态。
@@ -242,12 +276,18 @@ A：数据在浏览器 localStorage；换浏览器/清缓存会丢。请用“�
 **Q：AK/SK 要不要放服务器？**  
 A：不需要。AK/SK 只给部署工具用；应用运行只需要模型 Key，而模型 Key 由使用者在浏览器里填。
 
+**Q：设置里提示“云同步未启用”？**
+
+A：服务端缺少 RDS/Redis 环境变量，或改完环境变量没重启服务。按第 4 节补齐 `RDS_HOST`、`RDS_USER`、`RDS_PASSWORD`、`RDS_DATABASE`、`REDIS_HOST` 后重启；不需要云同步时可以忽略。
+
 ---
 
-## 7. 安全清单
+## 8. 安全清单
 
 - [ ] 安全组 22 只对自己的 IP 开放；
 - [ ] 不在仓库、镜像、compose、日志里出现 AK/SK 或模型 Key；
+- [ ] RDS 密码、Redis 密码只放服务器环境变量，不出现在仓库、镜像、compose、日志或部署报告里；
 - [ ] `ALLOW_PRIVATE_ENDPOINTS=0`；
+- [ ] RDS `3306`、Redis `6379` 只允许 ECS 内网访问，不对公网开放；
 - [ ] 演示结束销毁 ECS/EIP，或至少停止实例；
 - [ ] 公网多租户场景加出口代理 / allowlist / WAF，当前 SSRF 防护只覆盖常见内网段。

@@ -71,6 +71,7 @@
 - **思维模型库**：42 个内置模型 + 自定义模型；7 类角色；搜索与筛选。
 - **多接口**：粘贴 Key 自动识别 DeepSeek / 智谱 / 硅基流动 / 百炼 / OpenAI / OpenRouter / Groq / Gemini / Moonshot / 自定义；可获取模型列表、命名、切换、测试。
 - **数据自持**：判断、记忆、接口都只在本机 localStorage；可导出/导入备份。
+- **云端备份（可选）**：服务端配置华为云 RDS（MySQL）+ Redis 后，可在“设置 → 数据”里用自选的 6–32 位同步口令上传/恢复备份；云端只存判断/记忆备份，**不含 API Key**；未配置时功能自动关闭。
 
 ![记忆](docs/assets/memory.png)
 
@@ -140,6 +141,8 @@ PORT=3000
 
 **服务端不保存任何用户 Key。** Key 只存在浏览器 localStorage，随每次请求发到你填的接口。
 
+云同步是可选功能：需要额外配置 `RDS_HOST`、`RDS_PORT`、`RDS_USER`、`RDS_PASSWORD`、`RDS_DATABASE`、`REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD`（`REDIS_USERNAME` 可选）；不配置时 `/api/cloud-sync` 返回 503，设置页提示“云同步未启用”。示例见 `.env.example`，部署说明见 [docs/DEPLOY-HUAWEI.md](docs/DEPLOY-HUAWEI.md)。
+
 ---
 
 ## 怎么用
@@ -159,6 +162,7 @@ PORT=3000
 app/
   page.tsx                客户端入口（StoreProvider + App）
   api/llm/route.ts        模型代理：提示词、契约校验、修复、SSE
+  api/cloud/sync/route.ts 云同步：用同步口令上传 / 取回备份（RDS + Redis）
   api/health/route.ts     健康检查
 components/               判断 / 账本 / 记忆 / 思维模型 / 设置
 lib/
@@ -172,6 +176,7 @@ lib/
   store.ts                状态、持久化、动作编排
   server/prompts.ts       服务端提示词（只在 route 里 import）
   server/llm.ts           上游模型调用、SSE、SSRF 防护
+  server/cloud-store.ts   RDS 快照存取 + Redis 缓存 / 限流
 ```
 
 更细的模块说明、数据模型、提示词隔离与安全边界见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；7 个问题的产品决策与验收见 [docs/PRODUCT.md](docs/PRODUCT.md)。
@@ -183,6 +188,7 @@ lib/
 - 判断、版本、记忆、接口配置：全部在浏览器 `localStorage`（`cs.v4.*`）。
 - API Key：只存本机；服务端收到后只用于这一次上游请求，不落盘、不写日志。
 - 导出备份默认**不包含 Key**；需要迁移电脑时再勾选“包含 API Key”。
+- 可选云同步：上传固定走 `exportBackup(false)`，**永远不含 Key**；Redis 只做缓存和限流，RDS 只存备份文本；同步口令由你自己保管，同一口令再次上传会覆盖旧备份。
 - 换浏览器 / 清缓存不会自动同步；请用“导出备份 / 导入备份”。
 - 从 V5 单文件版迁移：首次打开会自动读取旧的 `cs.sessions.v3 / cs.memories.v1 / cs.persona.v1 / cs.settings.v1`，转成新结构；失败会跳过并提示。
 
@@ -235,6 +241,8 @@ docker run --rm -p 3000:3000 \
 
 > 当前是 HTTP 演示地址。模型 API Key 会经过浏览器→服务器→厂商，正式公开使用前应换成 HTTPS 域名。
 
+> 云同步（可选）：服务端配置好 RDS/Redis 环境变量并重启后，设置页“数据”里会出现华为云同步区块；未配置时功能自动关闭。详见 [docs/DEPLOY-HUAWEI.md](docs/DEPLOY-HUAWEI.md) 第 4 节。
+
 ### 华为云 ECS
 
 仓库已带 `Dockerfile`、`docker-compose.yml` 和 `docs/DEPLOY-HUAWEI.md`。两种方式：
@@ -270,7 +278,7 @@ docker run --rm -p 3000:3000 \
 
 ## Roadmap
 
-- [ ] 云端同步（可选登录；本地优先，云端只做备份）
+- [x] 云端备份同步（自选同步口令；本地优先，云端只做备份，不含 API Key）
 - [ ] 复盘回访提醒（到时间提醒回填结果）
 - [ ] 多模型并排对照（同一问题用两套接口各跑一版）
 - [ ] 思维模型库导入/导出与团队共享

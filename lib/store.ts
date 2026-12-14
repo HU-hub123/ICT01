@@ -2018,8 +2018,15 @@ export class Store {
   }
 
   // ---------------------------------------------------------------- backup
-  exportBackup(): { filename: string; content: string } {
+  exportBackup(includeKeysOverride?: boolean): {
+    filename: string;
+    content: string;
+  } {
     const state = this.state;
+    const includeKeys =
+      typeof includeKeysOverride === "boolean"
+        ? includeKeysOverride
+        : state.ui.includeKeysInExport;
     const payload = {
       app: "cognitive-scaffold",
       version: 4,
@@ -2029,7 +2036,7 @@ export class Store {
       customAngles: state.customAngles,
       apiProfiles: state.apiProfiles.map((profile) => ({
         ...profile,
-        apiKey: state.ui.includeKeysInExport ? profile.apiKey : "",
+        apiKey: includeKeys ? profile.apiKey : "",
       })),
       meta: {
         activeSessionId: state.activeSessionId,
