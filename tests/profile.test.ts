@@ -9,6 +9,7 @@ import {
   looksLikePatternEvidence,
   mergeBackgroundSlots,
   migrateBackground,
+  sanitizeProfile,
   sanitizeSummary,
   sanitizeThinking,
 } from "@/lib/profile";
@@ -194,6 +195,18 @@ describe("两层用户画像", () => {
     expect(looksLikePatternEvidence("1.11考c语言", "1.11考c语言")).toBe(false);
     expect(
       looksLikePatternEvidence(
+        "助手：白天能不能静心学习？用户：我觉得可以",
+        "我觉得可以",
+      ),
+    ).toBe(false);
+    expect(
+      looksLikePatternEvidence(
+        "助手：白天能不能静心学习？用户：我觉得可以静心学习",
+        "我觉得可以静心学习",
+      ),
+    ).toBe(false);
+    expect(
+      looksLikePatternEvidence(
         "我在绵阳上大学，元旦我从12.31放四天假，1.11考c语言，1.15考高数。1.15之后就可以回家了，我纠结元旦我是不是要回家",
         "1.11考c语言",
       ),
@@ -305,5 +318,39 @@ describe("结构化背景槽位", () => {
     const migrated = migrateBackground(profile);
     expect(migrated.background.length).toBeGreaterThanOrEqual(2);
     expect(migrated.situation).toHaveLength(0);
+  });
+
+  it("加载旧数据时会丢掉“我觉得可以”这种无效领域证据", () => {
+    const sanitized = sanitizeProfile({
+      domains: [
+        {
+          key: "relationship",
+          label: "关系与家庭",
+          tendencies: [
+            {
+              axis: "closeness_boundary",
+              text: "更看重陪伴，而不是独立",
+              score: 1,
+              confidence: 0.3,
+              mass: 0.5,
+              status: "observing",
+              trend: "stable",
+              evidence: [
+                {
+                  quote: "我觉得可以",
+                  sessionId: "s1",
+                  question: "白天能不能静心学习",
+                  at: NOW,
+                  direction: 1,
+                  strength: 0.5,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(sanitized.domains[0].tendencies).toHaveLength(0);
+    expect(sanitized.domains[0].summary).toBe("");
   });
 });

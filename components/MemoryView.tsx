@@ -33,7 +33,10 @@ export function MemoryView() {
   const background = profile.background;
 
   const domains = [...profile.domains]
-    .filter((domain) => domain.sampleCount > 0 || domain.tendencies.length > 0)
+    .filter(
+      (domain) =>
+        domain.tendencies.length > 0 || Boolean(domain.summary.trim()),
+    )
     .sort((a, b) => {
       const aScore = a.sampleCount * 10 + a.tendencies.length;
       const bScore = b.sampleCount * 10 + b.tendencies.length;

@@ -1,4 +1,5 @@
 import { deriveFacts } from "./facts";
+import { axisText, getAxis } from "./domains";
 import type {
   BackgroundField,
   BackgroundSlot,
@@ -694,18 +695,23 @@ function sanitizeDomainTendency(value: unknown): DomainTendency | null {
   const trend = ["rising", "falling", "stable"].includes(String(row.trend))
     ? (row.trend as TendencyTrend)
     : "stable";
+  const evidence = Array.isArray(row.evidence)
+    ? row.evidence
+        .map(sanitizeDomainEvidence)
+        .filter(
+          (item): item is DomainEvidence =>
+            Boolean(item) && !isWeakEvidenceQuote(item!.quote),
+        )
+        .slice(-8)
+    : [];
+  if (!evidence.length) return null;
   return {
     axis,
     text,
     score: clampNumber(row.score ?? 0, -1, 1),
     confidence: clampNumber(row.confidence ?? 0, 0, 1),
     mass: clampNumber(row.mass ?? 0, 0, 50),
-    evidence: Array.isArray(row.evidence)
-      ? row.evidence
-          .map(sanitizeDomainEvidence)
-          .filter((item): item is DomainEvidence => Boolean(item))
-          .slice(-8)
-      : [],
+    evidence,
     status,
     trend,
     updatedAt: clampText(row.updatedAt, 40) || nowIso(),
@@ -718,17 +724,31 @@ function sanitizeDomainProfile(value: unknown): DomainProfile | null {
   const key = clampText(row.key, 80);
   const label = clampText(row.label, 40);
   if (!key || !label) return null;
+  const tendencies = Array.isArray(row.tendencies)
+    ? row.tendencies
+        .map(sanitizeDomainTendency)
+        .filter((item): item is DomainTendency => Boolean(item))
+        .map((item) =>
+          getAxis(key, item.axis)
+            ? {
+                ...item,
+                text: axisText(
+                  key,
+                  item.axis,
+                  item.score,
+                  item.confidence,
+                ),
+              }
+            : item,
+        )
+        .slice(0, 8)
+    : [];
   return {
     key,
     label,
     parentKey: typeof row.parentKey === "string" ? row.parentKey : null,
-    summary: clampText(row.summary, 500),
-    tendencies: Array.isArray(row.tendencies)
-      ? row.tendencies
-          .map(sanitizeDomainTendency)
-          .filter((item): item is DomainTendency => Boolean(item))
-          .slice(0, 8)
-      : [],
+    summary: tendencies.length ? clampText(row.summary, 500) : "",
+    tendencies,
     sessions: Array.isArray(row.sessions)
       ? row.sessions
           .map((item) => clampText(item, 80))
@@ -830,7 +850,13 @@ function containsQuote(source: string, quote: string): boolean {
 }
 
 const DECISION_MARK =
-  /(我|自己|宁愿|宁可|倾向|通常|习惯|总是|每次|更想|更在意|看重|担心|害怕|不想|不愿意|选择|决定|选|放弃|拒绝|接受|纠结|取舍|优先)/;
+  /(宁愿|宁可|倾向|通常|习惯|总是|每次|更想|想|更在意|更看重|更愿意|更喜欢|更好|更适合|更重要|更值得|看重|在意|担心|害怕|不想|不愿意|选择|决定|选|放弃|拒绝|接受|纠结|取舍|优先)/;
+
+const AFFIRMATION_ONLY =
+  /^(我觉得|我感觉|我认为|应该|可能|大概|估计)?\s*(我)?\s*(可以|还行|还好|是的|对的|好的|没问题|应该可以|差不多|能|不能|不行|不知道|看情况)[。！？!?，,\s]*$/;
+
+const CAPABILITY_ANSWER =
+  /^(我觉得|我感觉|我认为)?\s*(我)?\s*(可以|能|不能|不行|没问题|差不多|还行)(静心|学习|复习|做到|完成|坚持|控制|安排)?[。！？!?，,\s]*$/;
 
 const QUESTION_MARK =
   /([?？]|[吗呢]$|(我|自己)(要不要|该不该|是不是|好不好|怎么选)|^(要不要|该不该|是不是|怎么选|好不好))/;
@@ -841,7 +867,7 @@ const DATE_FACT =
   /(\d{1,2}\s*[月./]\s*\d{1,2}|\d{4}\s*年|考试|放假|假期|元旦|周[一二三四五六日天]|今天|明天|后天|寒假|暑假)/;
 
 const PREFERENCE_MARK =
-  /(更想|宁愿|宁可|倾向|通常|习惯|总是|每次|更在意|看重|担心|害怕|不想|不愿意|选择|决定|放弃|拒绝|接受|取舍|纠结|优先)/;
+  /(更想|想|宁愿|宁可|倾向|通常|习惯|总是|每次|更在意|更看重|更愿意|更喜欢|更好|更适合|更重要|更值得|看重|在意|担心|害怕|不想|不愿意|选择|决定|放弃|拒绝|接受|取舍|纠结|优先)/;
 
 function evidenceSentence(source: string, quote: string): string {
   const q = normalizeKey(quote);
@@ -866,6 +892,9 @@ export function looksLikePatternEvidence(
 ): boolean {
   const sentence = evidenceSentence(source, quote);
   if (COMPLETED_DECISION.test(sentence)) return false;
+  if (AFFIRMATION_ONLY.test(sentence) || CAPABILITY_ANSWER.test(sentence)) {
+    return false;
+  }
   if (!DECISION_MARK.test(sentence)) return false;
   if (QUESTION_MARK.test(sentence) && !CLEAR_DECISION.test(sentence)) {
     return false;
@@ -885,6 +914,7 @@ export function looksLikePatternEvidence(
 function isWeakEvidenceQuote(quote: string): boolean {
   const text = String(quote || "").trim();
   if (!text) return false;
+  if (AFFIRMATION_ONLY.test(text) || CAPABILITY_ANSWER.test(text)) return true;
   if (COMPLETED_DECISION.test(text)) return true;
   if (QUESTION_MARK.test(text) && !CLEAR_DECISION.test(text)) return true;
   if (/\d{1,2}\s*[月./]\s*\d{1,2}|\d{4}\s*年/.test(text)) return true;

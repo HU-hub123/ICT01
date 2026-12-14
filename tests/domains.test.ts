@@ -147,5 +147,11 @@ describe("领域倾向拟合", () => {
     expect(axisText("development", "growth_stability", 0.05, 0.8)).toContain(
       "没有明显偏向",
     );
+    expect(
+      axisText("relationship", "closeness_boundary", 0.7, 0.8),
+    ).toContain("陪伴");
+    expect(
+      axisText("relationship", "closeness_boundary", 0.7, 0.8),
+    ).toContain("保持距离");
   });
 });

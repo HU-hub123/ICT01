@@ -115,7 +115,7 @@ export const DOMAINS: DomainDef[] = [
     axes: [
       {
         key: "closeness_boundary",
-        left: "独立",
+        left: "保持距离",
         right: "陪伴",
         leftKeywords: ["独立", "边界", "空间", "各过各的", "距离"],
         rightKeywords: ["陪伴", "亲密", "在一起", "靠近", "照顾", "回家"],
