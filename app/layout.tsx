@@ -23,6 +23,14 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="zh-CN">
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              'try{var a=JSON.parse(localStorage.getItem("cs.v4.appearance")||"{}");var d=document.documentElement;if(["blue","huawei","night","custom"].indexOf(a.scheme)>=0)d.dataset.scheme=a.scheme;if(["scaffold","paper"].indexOf(a.style)>=0)d.dataset.style=a.style;if(a.scheme==="night")d.dataset.dark="true";}catch(e){}',
+          }}
+        />
+      </head>
       <body>{children}</body>
     </html>
   );

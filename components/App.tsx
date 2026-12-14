@@ -7,6 +7,7 @@ import { MemoryView } from "./MemoryView";
 import { AngleLibraryView } from "./AngleLibraryView";
 import { SettingsDialog } from "./SettingsDialog";
 import { ReviewDialog } from "./ReviewDialog";
+import { ThemeMenu } from "./ThemeMenu";
 import { Toast } from "./Toast";
 import { activeProfile } from "@/lib/store";
 import type { View } from "@/lib/types";
@@ -106,6 +107,7 @@ export function App() {
             >
               ＋
             </button>
+            <ThemeMenu />
             <button
               type="button"
               className="icon-btn"
