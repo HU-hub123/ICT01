@@ -23,7 +23,7 @@ export const SCHEMES: Array<{
 }> = [
   { id: "blue", label: "蓝白", note: "默认" },
   { id: "huawei", label: "华为白红", note: "白底红" },
-  { id: "night", label: "黑金", note: "暗夜" },
+  { id: "night", label: "墨金", note: "暗夜" },
 ];
 
 export const STYLES: Array<{ id: UiStyle; label: string; note: string }> = [
