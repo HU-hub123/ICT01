@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useApp } from "./StoreProvider";
+import { Mascot } from "./Mascot";
 import {
   activeProfile,
   activeSession,
@@ -53,6 +54,7 @@ export function JudgeView() {
       <MobileSwitch />
       <ChatPanel />
       <CanvasPanel />
+      <Mascot />
     </div>
   );
 }
@@ -130,10 +132,8 @@ function ChatPanel() {
 
   const placeholder =
     !session || session.chat.length === 0
-      ? "写下你在犹豫的事"
-      : !current
-        ? "补充信息，或输入“继续”"
-        : "补充新情况，或者追问";
+      ? "说一句"
+      : "接着说";
 
   return (
     <aside className="chat-col" aria-label="对话">
@@ -142,7 +142,7 @@ function ChatPanel() {
           <div className="thread-hero">
             <h1>你现在在犹豫什么？</h1>
             <p className="page-sub" style={{ marginBottom: 16 }}>
-              说一句就行。我会先把已知和待补分开，再把真正拉扯你的地方摊开。
+              说一句。先把已知和没定的分开，再看真正拉扯你的地方。
             </p>
             <div className="examples">
               {EXAMPLES.map((example) => (
@@ -181,7 +181,7 @@ function ChatPanel() {
       <div className="composer">
         {session && viewed && current && viewed.id !== current.id ? (
           <div className="chat-context">
-            正在看第 {viewed.index} 版；对话仍基于最新第 {current.index} 版。
+            看的是第 {viewed.index} 版；说话对着最新第 {current.index} 版。
             <button
               type="button"
               className="btn link"
@@ -196,9 +196,7 @@ function ChatPanel() {
               {sceneLabel(session.scene)}
             </span>
             <span>
-              {current
-                ? `对话基于第 ${current.index} 版`
-                : "判断还没生成，问题已保留"}
+              {current ? `在第 ${current.index} 版上说话` : "判断还没出来，话还在"}
             </span>
             {!current && !busy ? (
               <button
@@ -206,7 +204,7 @@ function ChatPanel() {
                 className="btn link"
                 onClick={() => void store.retryLast()}
               >
-                继续生成
+                继续
               </button>
             ) : null}
           </div>
@@ -214,7 +212,7 @@ function ChatPanel() {
 
         {!api ? (
           <div className="composer-hint">
-            <span>先填 API Key 才能推演</span>
+            <span>还差一个 Key</span>
             <button
               type="button"
               className="btn link"
@@ -241,7 +239,7 @@ function ChatPanel() {
           <button
             type="button"
             className={cn("send", busy && "stop")}
-            aria-label={busy ? "停止" : "发送"}
+            aria-label={busy ? "停" : "发送"}
             onClick={() => {
               if (busy) store.stop();
               else send();
@@ -253,8 +251,8 @@ function ChatPanel() {
         <div className="composer-foot">
           <span>
             {busy
-              ? "可以随时停；已经跑完的阶段会保留"
-              : "Enter 发送，Shift + Enter 换行"}
+              ? "想停就停。跑过的步骤留着。"
+              : "Enter 发送 · Shift 换行"}
           </span>
         </div>
       </div>
@@ -274,10 +272,17 @@ function ChatItem({ message }: { message: ChatMessage }) {
   }
 
   if (message.type === "bot") {
+    if (message.research) {
+      return (
+        <div className="msg">
+          <ResearchPanel research={message.research} />
+        </div>
+      );
+    }
     return (
       <div className="msg">
         <div className="bubble bot">{message.text}</div>
-        {message.interrupted ? <div className="msg-note">已停止</div> : null}
+        {message.interrupted ? <div className="msg-note">停了</div> : null}
       </div>
     );
   }
@@ -323,7 +328,7 @@ function ChatItem({ message }: { message: ChatMessage }) {
           onClick={() => void store.rerun()}
           disabled={Boolean(state.runtime.run)}
         >
-          重新推演
+          再推一次
         </button>
       ) : null}
       {message.action === "settings" ? (
@@ -364,13 +369,13 @@ function ProgressItem({ message }: { message: ChatMessage }) {
   const label =
     message.status === "running"
       ? running
-        ? `正在理清 · ${running.index}/${total} ${running.title}`
-        : "正在理清 · 准备中"
+        ? `第 ${running.index} 步 · ${running.title}`
+        : "先理一理"
       : message.status === "aborted"
-        ? "已停止推演"
+        ? "停了"
         : message.status === "error"
-          ? "这一步没跑通"
-          : `理清了 · ${done || total} 步 · ${formatDuration(duration)}`;
+          ? "这一步卡住了"
+          : `理完了 · ${done || total} 步 · ${formatDuration(duration)}`;
 
   return (
     <div className="progress">
@@ -384,7 +389,7 @@ function ProgressItem({ message }: { message: ChatMessage }) {
             style={{ marginLeft: "auto" }}
             onClick={() => store.stop()}
           >
-            停止
+            停
           </button>
         </div>
       ) : (
@@ -395,7 +400,7 @@ function ProgressItem({ message }: { message: ChatMessage }) {
         >
           <span>{label}</span>
           <span className="mut-sm" style={{ marginLeft: "auto" }}>
-            {open ? "收起" : "看步骤"}
+            {open ? "收起" : "步骤"}
           </span>
         </button>
       )}
@@ -442,7 +447,12 @@ function ResearchPanel({ research }: { research: ResearchResult }) {
               <a href={source.url} target="_blank" rel="noreferrer">
                 {source.title}
               </a>
-              {source.snippet ? <span>{source.snippet}</span> : null}
+              {source.snippet ? (
+                <details className="research-snippet">
+                  <summary>摘要</summary>
+                  <span>{source.snippet}</span>
+                </details>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -482,9 +492,9 @@ function CanvasPanel() {
                     {sceneLabel(session.scene)}
                   </span>
                 </div>
-                <h2 className="pending-title">这次判断还没生成</h2>
+                <h2 className="pending-title">判断还没出来</h2>
                 <p className="mut-sm">
-                  问题已经保留在左侧，不用重新输入。断网、没填 Key，或者接口报错之后，可以在这里继续。
+                  话还在。网断了，Key 没填，都不必重说。
                 </p>
                 <blockquote className="pending-question">
                   {session.question}
@@ -504,7 +514,7 @@ function CanvasPanel() {
                     onClick={() => void store.retryLast()}
                     disabled={running || !api}
                   >
-                    {running ? "正在生成…" : "继续生成判断"}
+                    {running ? "在跑" : "接着看"}
                   </button>
                   {!api ? (
                     <button
@@ -512,12 +522,12 @@ function CanvasPanel() {
                       className="btn"
                       onClick={() => store.openSettings()}
                     >
-                      先填 API Key
+                      补个 Key
                     </button>
                   ) : null}
                 </div>
                 <p className="mut-sm" style={{ marginTop: 10 }}>
-                  也可以直接在左侧补充新信息，会带着原问题一起重试。
+                  想起什么，就在左边接着说。
                 </p>
               </div>
             </div>
@@ -530,7 +540,7 @@ function CanvasPanel() {
         <div className="canvas-scroll scroll">
           <div className="canvas-in">
             <div className="canvas-empty">
-              <p>推演完一次，判断会出现在这里。</p>
+              <p>还没有判断。</p>
             </div>
           </div>
         </div>
@@ -553,7 +563,7 @@ function CanvasPanel() {
             <div className="canvas-running">
               <span className="spin" aria-hidden="true" />
               <span>
-                正在重算 · {run.stageIndex}/{run.stageTotal} {run.stageTitle}
+                重算 · 第 {run.stageIndex}/{run.stageTotal} 步 · {run.stageTitle}
               </span>
               <button
                 type="button"
@@ -561,7 +571,7 @@ function CanvasPanel() {
                 style={{ marginLeft: "auto" }}
                 onClick={() => store.stop()}
               >
-                停止
+                停
               </button>
             </div>
           ) : null}
@@ -576,7 +586,7 @@ function CanvasPanel() {
                 onClick={() => void store.rerun()}
                 disabled={running}
               >
-                重新推演
+                再推一次
               </button>
             </div>
           </div>
@@ -584,7 +594,7 @@ function CanvasPanel() {
           {isOld && latest ? (
             <div className="canvas-banner">
               <span>
-                正在看第 {version.index} 版，不是最新的（最新第 {latest.index} 版）
+                看的是第 {version.index} 版，最新第 {latest.index} 版
               </span>
               <span className="row" style={{ marginLeft: "auto", gap: 6 }}>
                 <button
@@ -608,7 +618,7 @@ function CanvasPanel() {
 
           {version.degraded ? (
             <div className="canvas-banner warn">
-              <span>这版有一阶段没跑通，是降级结果；先看，再重新推演一次。</span>
+              <span>这版缺了一步。先看，别急着信。</span>
             </div>
           ) : null}
 

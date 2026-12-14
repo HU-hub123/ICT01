@@ -50,7 +50,7 @@ export function MemoryView() {
           <div>
             <h1 className="page-title">记忆</h1>
             <p className="page-sub">
-              长期背景按“身份/环境”分槽保存；没提到的槽不会出现。领域倾向会在同类问题里慢慢修正。
+              长期背景按“身份/环境”分槽保存；没提到的槽不出现。同类问题里的倾向，会慢慢修正。
             </p>
           </div>
           <span className="mut-sm">
@@ -64,7 +64,7 @@ export function MemoryView() {
             <span className="mut-sm">只显示你真正提到过的信息</span>
           </div>
           <p className="mut-sm" style={{ margin: "6px 0 12px" }}>
-            具体日期、考试安排、一次性的计划、已经做完的事和已经做出的决定，不放在这里；它们属于那次判断。
+            日期、考试、一次性的安排、做完的事和决定，留在那次判断里。
           </p>
 
           {background.length ? (
@@ -75,7 +75,7 @@ export function MemoryView() {
             </div>
           ) : (
             <p className="mut-sm">
-              还没有长期背景。比如“计算机科学专业大一学生，家在简阳”。
+              还没有背景。比如“计算机科学专业大一学生，家在简阳”。
             </p>
           )}
         </section>
@@ -84,7 +84,7 @@ export function MemoryView() {
           <div>
             <h2 className="section-title">领域倾向</h2>
             <p className="mut-sm">
-              同一类问题放一起看：你反复怎么选、最近有没有变、依据是哪几句话。
+              同一类问题放一起：你怎么选，最近变没变，原话是哪句。
             </p>
           </div>
         </div>
@@ -97,15 +97,15 @@ export function MemoryView() {
           </div>
         ) : (
           <div className="empty">
-            <p>还没有领域倾向。</p>
+            <p>还没有倾向。</p>
             <p className="mut-sm">
-              问几个同类问题（比如升学/工作/机会），聊到你自己的选择或取舍后，这里会开始积累。
+              多聊几次同类问题，等你真的做了取舍，这里会留下东西。
             </p>
           </div>
         )}
 
         <p className="mut-sm" style={{ marginTop: 16 }}>
-          倾向只是“过去更像这样”，不是这次的事实，也不是给你贴标签。这次和过去不一样时，判断会把它当作例外或变化。
+          倾向只是过去更像这样。这次不一样，就按这次算。
         </p>
       </div>
     </div>
@@ -218,7 +218,7 @@ function DomainCard({ domain }: { domain: DomainProfile }) {
         <p className="domain-summary">{summary}</p>
       ) : (
         <p className="mut-sm">
-          已经开始积累，但还没有足够信号总结出倾向。
+          有了一点痕迹，还看不准。
         </p>
       )}
 

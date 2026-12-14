@@ -4,16 +4,29 @@ import { normalizeBaseUrl } from "./llm";
 
 const RESEARCH_PROMPT = (question: string) => `你是资料检索员。请联网查下面这个问题需要的现实信息，只输出 JSON：
 
-{"summary":"2-4 句，只写查到的、和问题直接相关的信息；查不到就写没查到","sources":[{"title":"网页标题","url":"https://...","snippet":"和问题直接相关的一两句摘要"}]}
+{"summary":"2-3 句，只写查到的、和问题直接相关的信息；查不到就写没查到","sources":[{"title":"网页标题","url":"https://...","snippet":"和问题直接相关的一两句摘要"}]}
 
 要求：
-- 最多 5 条来源；url 必须真实存在，不要编造。
+- 最多 3 条来源；url 必须真实存在，不要编造。
 - 不要写建议，不要写判断，只写查到的现实信息。
 - 时效性信息（车次、票价、招生、政策）要标明查询时间，提醒以官方为准。
 - 如果这次不需要联网，直接返回 {"summary":"","sources":[]}。
 
 问题：
 ${question}`;
+
+const researchCache = new Map<
+  string,
+  { at: number; result: ResearchResult | null }
+>();
+const CACHE_TTL = 5 * 60 * 1000;
+
+function cacheKey(
+  profile: Pick<ApiProfile, "baseUrl" | "model">,
+  question: string,
+): string {
+  return `${profile.baseUrl}|${profile.model}|${question}`;
+}
 
 export function needsResearch(text: string): boolean {
   const value = String(text || "").trim();
@@ -234,7 +247,7 @@ async function postJson(
   signal?: AbortSignal,
 ): Promise<unknown> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 45_000);
+  const timer = setTimeout(() => controller.abort(), 30_000);
   const onAbort = () => controller.abort(signal?.reason);
   signal?.addEventListener("abort", onAbort, { once: true });
   try {
@@ -255,12 +268,11 @@ async function postJson(
   }
 }
 
-export async function researchWeb(
+async function researchWebUncached(
   profile: Pick<ApiProfile, "baseUrl" | "apiKey" | "model">,
   question: string,
   signal?: AbortSignal,
 ): Promise<ResearchResult | null> {
-  if (!needsResearch(question)) return null;
   try {
     // 先做一遍 URL 校验（协议/内网限制）；原生协议不使用它返回的 chat 路径。
     normalizeBaseUrl(profile.baseUrl);
@@ -282,8 +294,9 @@ export async function researchWeb(
         },
         {
           model: researchModel,
-          max_tokens: 1200,
+          max_tokens: 700,
           stream: false,
+          thinking: { type: "disabled" },
           tools: [{ type: "deepseek_web_search", name: "deepseek_web_search" }],
           messages: [{ role: "user", content: prompt }],
         },
@@ -365,4 +378,20 @@ export async function researchWeb(
     return null;
   }
   return null;
+}
+
+export async function researchWeb(
+  profile: Pick<ApiProfile, "baseUrl" | "apiKey" | "model">,
+  question: string,
+  signal?: AbortSignal,
+): Promise<ResearchResult | null> {
+  if (!needsResearch(question)) return null;
+  const key = cacheKey(profile, question);
+  const cached = researchCache.get(key);
+  if (cached && Date.now() - cached.at < CACHE_TTL) {
+    return cached.result;
+  }
+  const result = await researchWebUncached(profile, question, signal);
+  researchCache.set(key, { at: Date.now(), result });
+  return result;
 }

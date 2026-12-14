@@ -24,7 +24,7 @@ export function LedgerView() {
           <div>
             <h1 className="page-title">账本</h1>
             <p className="page-sub">
-              每次判断都自动存到这里；更新一次，就多一版。
+              判断都存在这里。多推一次，多一版。
             </p>
           </div>
           <button
@@ -126,7 +126,7 @@ export function LedgerView() {
                   </button>
                 ))
               ) : (
-                <p className="mut">没有待验证的假设。复盘时点一下，或者让它先留着。</p>
+                <p className="mut">没有待验证的假设。留着也行。</p>
               )}
             </div>
             <div className="panel">
@@ -140,7 +140,7 @@ export function LedgerView() {
                   </p>
                 ))
               ) : (
-                <p className="mut">推演几次后，这里会出现你的高频陷阱。</p>
+                <p className="mut">推几次，常犯的毛病会浮出来。</p>
               )}
             </div>
             <div className="panel">
@@ -158,7 +158,7 @@ export function LedgerView() {
                   </p>
                 ))
               ) : (
-                <p className="mut">复盘时写一句，会累积在这里。</p>
+                <p className="mut">复盘写一句，留在这里。</p>
               )}
             </div>
           </div>

@@ -212,6 +212,7 @@ export interface ChatMessage {
   action?: "rerun" | "settings" | "update" | "dismiss" | "retry" | null;
   versionId?: string | null;
   interrupted?: boolean;
+  research?: ResearchResult;
   stages?: Array<{
     key: string;
     title: string;
@@ -432,6 +433,11 @@ export interface AppState {  ready: boolean;
   runtime: {
     run: RunState | null;
     turn: TurnState | null;
+    research: {
+      sessionId: string;
+      startedAt: string;
+      query: string;
+    } | null;
     notice: { id: string; text: string } | null;
   };
 }

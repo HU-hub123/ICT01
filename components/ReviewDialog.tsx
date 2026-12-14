@@ -118,7 +118,7 @@ export function ReviewDialog({ sessionId }: { sessionId: string }) {
           ))
         ) : (
           <div className="review-empty">
-            这一版没有留下可点选的假设。可以直接写实际结果和一句教训。
+            这版没留下假设。写结果和一句教训就行。
           </div>
         )}
       </div>
@@ -156,7 +156,7 @@ export function ReviewDialog({ sessionId }: { sessionId: string }) {
           取消
         </button>
         <span className="mut-sm">
-          {hasContent ? "保存后会进复盘汇总" : "可以先只点假设，之后再补结果"}
+          {hasContent ? "保存后进复盘汇总" : "先点假设，结果以后再补"}
         </span>
       </div>
     </Modal>

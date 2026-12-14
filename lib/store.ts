@@ -98,6 +98,7 @@ function initialState(): AppState {
     runtime: {
       run: null,
       turn: null,
+      research: null,
       notice: null,
     },
   };
@@ -273,12 +274,12 @@ function friendlyError(error: unknown): {
       : (error as Error)?.message || "这一步没跑通";
   if (/401|403|unauthorized|api key|密钥|令牌/i.test(message)) {
     return {
-      text: `模型接口拒绝了请求：${message}。检查 API Key 和模型名。`,
+      text: `接口没认这个 Key。看看 Key 和模型名。`,
       action: "settings",
     };
   }
   if (/429|rate|频繁/i.test(message)) {
-    return { text: `接口限流了：${message}。等一会儿再试。`, action: "retry" };
+    return { text: `接口限流。等一会儿。`, action: "retry" };
   }
   return { text: message, action: "retry" };
 }
@@ -921,7 +922,7 @@ export class Store {
     const profile = activeProfile(this.state);
     if (!profile) {
       this.openSettings();
-      this.warn("先填一个 API Key");
+      this.warn("还差一个 Key");
       return;
     }
     const current = this.state.profile;
@@ -954,7 +955,7 @@ export class Store {
     if (!clean) return;
     const state = this.state;
     if (state.runtime.run) {
-      this.warn("正在推演，等这一版完成再发");
+      this.warn("在跑。等这一版。");
       return;
     }
     const session = activeSession(state);
@@ -1128,8 +1129,9 @@ export class Store {
       return;
     }
 
+    const research = await this.runChatResearch(session, text);
     const [chatResult, judgeResult] = await Promise.allSettled([
-      this.replyStream(session.id, text, version, false),
+      this.replyStream(session.id, text, version, false, research),
       this.judgeMessage(session, text, version),
     ]);
 
@@ -1141,6 +1143,16 @@ export class Store {
         at: nowIso(),
         text: friendly.text,
         action: friendly.action,
+      });
+    }
+
+    if (research) {
+      this.appendChat(session.id, {
+        id: uid("m"),
+        type: "bot",
+        at: nowIso(),
+        text: research.summary || "查到几条来源。",
+        research,
       });
     }
 
@@ -1205,6 +1217,7 @@ export class Store {
     message: string,
     version: Version,
     decisionMade: boolean,
+    research?: ResearchResult | null,
   ): Promise<void> {
     const state = this.state;
     const session = state.sessions.find((item) => item.id === sessionId);
@@ -1246,6 +1259,7 @@ export class Store {
           scene: session.scene,
           decisionMade,
           domain: this.domainPayload(session),
+          research: research || null,
         },
         {
           signal: abort.signal,
@@ -1366,11 +1380,11 @@ export class Store {
     const profile = activeProfile(state);
     if (!profile) {
       this.openSettings();
-      this.warn("先填一个 API Key");
+      this.warn("还差一个 Key");
       return;
     }
     if (state.runtime.run) {
-      this.warn("正在推演，等这一版完成");
+      this.warn("在跑。等这一版完成。");
       return;
     }
     const session =
@@ -1461,7 +1475,79 @@ export class Store {
       aborter.abort("user");
       any = true;
     }
-    if (any) this.warn("已停止");
+    if (any) this.warn("停了");
+  }
+
+  private beginResearch(sessionId: string, query: string): void {
+    this.set((state) => ({
+      ...state,
+      runtime: {
+        ...state.runtime,
+        research: {
+          sessionId,
+          startedAt: nowIso(),
+          query: query.slice(0, 120),
+        },
+      },
+    }));
+  }
+
+  private endResearch(): void {
+    if (!this.state.runtime.research) return;
+    this.set((state) => ({
+      ...state,
+      runtime: { ...state.runtime, research: null },
+    }));
+  }
+
+  private async researchForSession(
+    session: Session,
+    query: string,
+    signal?: AbortSignal,
+  ): Promise<ResearchResult | null> {
+    const profile = activeProfile(this.state);
+    if (!profile) return null;
+    this.beginResearch(session.id, query);
+    const request = callStage<ResearchResult | null>(
+      profile,
+      "research",
+      { question: query },
+      { signal },
+    )
+      .then((result) => result.data)
+      .catch(() => null);
+    const first = await Promise.race([
+      request,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 25_000)),
+    ]);
+    this.endResearch();
+    if (!first) {
+      void request.then((late) => {
+        if (!late) return;
+        const current = this.state.sessions.find(
+          (item) => item.id === session.id,
+        );
+        if (!current || current.deletedAt) return;
+        this.appendChat(session.id, {
+          id: uid("m"),
+          type: "bot",
+          at: nowIso(),
+          text: late.summary || "查到几条来源。",
+          research: late,
+        });
+      });
+    }
+    return first;
+  }
+
+  private async runChatResearch(
+    session: Session,
+    text: string,
+  ): Promise<ResearchResult | null> {
+    return this.researchForSession(
+      session,
+      `${session.question}\n${text}`.slice(0, 4000),
+    );
   }
 
   private async runForSession(
@@ -1476,7 +1562,7 @@ export class Store {
     const api = activeProfile(state);
     if (!api) {
       this.openSettings();
-      this.warn("先填一个 API Key");
+      this.warn("还差一个 Key");
       return;
     }
 
@@ -1534,18 +1620,18 @@ export class Store {
     };
 
     try {
-      const research = await callStage<ResearchResult | null>(
-        api,
-        "research",
-        {
-          question: context
-            ? `${session.question}\n${context}`
-            : session.question,
-        },
-        { signal: abort.signal },
-      )
-        .then((result) => result.data)
-        .catch(() => null);
+      const latestUser = [...session.chat]
+        .reverse()
+        .find((message) => message.type === "user")?.text;
+      const researchQuery = [session.question, latestUser, context]
+        .filter(Boolean)
+        .join("\n")
+        .slice(0, 4000);
+      const research = await this.researchForSession(
+        session,
+        researchQuery,
+        abort.signal,
+      );
       const version = await runPipeline(
         {
           question: session.question,
@@ -1660,7 +1746,7 @@ export class Store {
           id: uid("m"),
           type: "sys",
           at: nowIso(),
-          text: "有一阶段没跑通，这版是降级结果。可以先看，再点右侧「重新推演」试一次。",
+          text: "这版缺一步。先看，再推一次。",
           action: "rerun",
         });
       }
@@ -1678,7 +1764,7 @@ export class Store {
         (error as Error)?.name === "AbortError" ||
         (error as Error)?.message === "请求已取消";
       if (aborted) {
-        patchProgress({ status: "aborted", text: "已停止推演" });
+        patchProgress({ status: "aborted", text: "停了" });
         const count = this.state.sessions.find((item) => item.id === session.id)
           ?.versions.length || 0;
         this.appendChat(session.id, {
@@ -1686,8 +1772,8 @@ export class Store {
           type: "sys",
           at: nowIso(),
           text: count
-            ? `已停止推演，右侧仍是第 ${count} 版`
-            : "已停止推演，还没有判断",
+            ? `停了。右边还是第 ${count} 版`
+            : "停了。判断还没出来",
           action: "rerun",
         });
       } else {
@@ -1995,6 +2081,7 @@ export class Store {
         runtime: {
           run: null,
           turn: null,
+          research: null,
           notice: { id: uid("n"), text: "已清空本地数据" },
         },
       }),

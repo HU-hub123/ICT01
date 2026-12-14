@@ -28,7 +28,7 @@ export function App() {
           认知脚手架<span className="ver-tag">v1.0</span>
         </div>
         <span className="spin" aria-hidden="true" />
-        <p className="mut-sm">正在读取这台设备上的判断记录…</p>
+        <p className="mut-sm">翻一下这台设备上的记录。</p>
       </div>
     );
   }

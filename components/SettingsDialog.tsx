@@ -148,11 +148,11 @@ export function SettingsDialog() {
   async function loadModels() {
     if (!draft) return;
     if (!draft.apiKey.trim() || !draft.baseUrl.trim()) {
-      setModelMessage("先填 Key 和接口地址。");
+      setModelMessage("Key 和地址还空着。");
       return;
     }
     setLoadingModels(true);
-    setModelMessage("正在向接口要模型列表…");
+    setModelMessage("问一下接口有哪些模型…");
     try {
       const models = await fetchModels({
         baseUrl: draft.baseUrl,
@@ -160,7 +160,7 @@ export function SettingsDialog() {
       });
       setRemoteModels(models);
       if (!models.length) {
-        setModelMessage("接口没有返回模型列表，先用默认模型。");
+        setModelMessage("没拿到列表，先用默认的。");
         return;
       }
       const preferred =
@@ -171,7 +171,7 @@ export function SettingsDialog() {
       setModelMessage(`找到 ${models.length} 个模型，已选 ${preferred}`);
     } catch (error) {
       setModelMessage(
-        (error as Error)?.message || "这个接口不支持模型列表，先用默认模型。",
+        (error as Error)?.message || "这个接口不给列表，先用默认的。",
       );
     } finally {
       setLoadingModels(false);
@@ -206,7 +206,7 @@ export function SettingsDialog() {
       setMessage(
         draft.providerId === "custom"
           ? "自定义接口要在高级设置里填 Base URL 和模型名。"
-          : "先粘贴 Key，让接口和模型自动识别。",
+          : "粘贴 Key，接口和模型自己认。",
       );
       return;
     }
@@ -254,7 +254,7 @@ export function SettingsDialog() {
         <div>
           <h2 className="modal-title">设置</h2>
           <p className="mut-sm" style={{ marginTop: 4 }}>
-            Key 只存在这台设备的浏览器里，不会上传到我们的服务器。
+            Key 只留在这台设备。
           </p>
         </div>
         <button
@@ -341,7 +341,7 @@ export function SettingsDialog() {
             })
           ) : (
             <div className="empty" style={{ padding: "12px 0" }}>
-              <p>还没有接口。粘贴一个 Key 开始。</p>
+              <p>还没有接口。粘个 Key。</p>
             </div>
           )}
         </div>
@@ -383,7 +383,7 @@ export function SettingsDialog() {
                   className="input"
                   list="model-options"
                   value={draft.model}
-                  placeholder="自动填入，也可以自己改"
+                  placeholder="自动填，能改"
                   onChange={(event) =>
                     setDraft({ ...draft, model: event.target.value })
                   }
@@ -543,7 +543,7 @@ export function SettingsDialog() {
             onClick={() => {
               if (
                 window.confirm(
-                  "清空所有判断、记忆和接口配置？可以先导出备份。",
+                  "判断、记忆、接口都清掉？先导出备份也行。",
                 )
               ) {
                 store.clearAll();

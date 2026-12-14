@@ -356,6 +356,7 @@ export function sanitizeChatMessage(value: unknown): ChatMessage | null {
     versionId:
       typeof row.versionId === "string" ? row.versionId : null,
     interrupted: row.interrupted === true,
+    research: sanitizeResearch(row.research),
     stages: list(row.stages)
       .slice(0, 8)
       .flatMap((item) => {
