@@ -20,6 +20,7 @@ import type {
   Block,
   ChatMessage,
   Fact,
+  ResearchResult,
   Session,
   Version,
 } from "@/lib/types";
@@ -424,6 +425,32 @@ function ProgressItem({ message }: { message: ChatMessage }) {
   );
 }
 
+function ResearchPanel({ research }: { research: ResearchResult }) {
+  return (
+    <div className="research-panel">
+      <div className="research-head">
+        <span className="chip">联网查到</span>
+        <span className="mut-sm">可能过时，以官方为准</span>
+      </div>
+      {research.summary ? (
+        <p className="research-summary">{research.summary}</p>
+      ) : null}
+      {research.sources.length ? (
+        <ul className="research-sources">
+          {research.sources.map((source) => (
+            <li key={source.url}>
+              <a href={source.url} target="_blank" rel="noreferrer">
+                {source.title}
+              </a>
+              {source.snippet ? <span>{source.snippet}</span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 function CanvasPanel() {
   const { store, state } = useApp();
   const session = activeSession(state);
@@ -586,6 +613,8 @@ function CanvasPanel() {
           ) : null}
 
           <p className="canvas-q">{session.question}</p>
+
+          {version.research ? <ResearchPanel research={version.research} /> : null}
 
           {version.blocks.map((block, index) => (
             <BlockView

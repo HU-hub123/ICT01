@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   applyMemory,
+  backgroundFromText,
+  backgroundLines,
   emptyProfile,
   expireSituation,
   isDurableSituation,
   looksLikePatternEvidence,
+  mergeBackgroundSlots,
+  migrateBackground,
   sanitizeSummary,
   sanitizeThinking,
 } from "@/lib/profile";
@@ -229,5 +233,77 @@ describe("两层用户画像", () => {
     });
     expect(pattern?.text).toContain("最坏情况");
     expect(pattern?.status).toBe("candidate");
+  });
+});
+
+describe("结构化背景槽位", () => {
+  it("专业和年级合并成一个教育槽，不重复", () => {
+    let profile = emptyProfile();
+    profile = mergeBackgroundSlots(
+      profile,
+      backgroundFromText("我是计算机科学专业大一学生"),
+      { sessionId: "s1" },
+    );
+    profile = mergeBackgroundSlots(profile, backgroundFromText("目前是大一"), {
+      sessionId: "s2",
+    });
+    const education = profile.background.filter(
+      (slot) => slot.key === "education",
+    );
+    expect(education).toHaveLength(1);
+    expect(
+      education[0].fields.find((field) => field.key === "major")?.value,
+    ).toContain("计算机");
+    expect(
+      education[0].fields.filter((field) => field.key === "year"),
+    ).toHaveLength(1);
+  });
+
+  it("当前在考虑/纠结什么不进长期背景", () => {
+    expect(backgroundFromText("考虑毕业后升学还是工作")).toHaveLength(0);
+    expect(backgroundFromText("纠结要不要回家")).toHaveLength(0);
+  });
+
+  it("地点拆成家乡和学校所在地", () => {
+    const slots = backgroundFromText("在绵阳上大学，家在简阳");
+    const location = slots.find((slot) => slot.key === "location");
+    expect(location?.fields.find((field) => field.key === "home")?.value).toContain(
+      "简阳",
+    );
+    expect(
+      location?.fields.find((field) => field.key === "schoolLocation")?.value,
+    ).toContain("绵阳");
+    expect(backgroundLines({ ...emptyProfile(), background: slots }).join("")).toContain(
+      "简阳",
+    );
+  });
+
+  it("旧 situation 会自动迁移并合并", () => {
+    const profile = {
+      ...emptyProfile(),
+      situation: [
+        {
+          id: "sit1",
+          text: "我是计算机科学专业大一学生",
+          kind: "context" as const,
+          validUntil: null,
+          sourceSessionId: "s1",
+          createdAt: NOW,
+          updatedAt: NOW,
+        },
+        {
+          id: "sit2",
+          text: "在绵阳上大学，家在简阳",
+          kind: "context" as const,
+          validUntil: null,
+          sourceSessionId: "s1",
+          createdAt: NOW,
+          updatedAt: NOW,
+        },
+      ],
+    };
+    const migrated = migrateBackground(profile);
+    expect(migrated.background.length).toBeGreaterThanOrEqual(2);
+    expect(migrated.situation).toHaveLength(0);
   });
 });

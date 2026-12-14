@@ -16,11 +16,24 @@ import {
   type ChatMessage,
 } from "@/lib/server/llm";
 import type { StageKey } from "@/lib/stages";
+import { clampText } from "@/lib/utils";
+import { researchWeb } from "@/lib/server/research";
 import { clientIp, rateLimited } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Max-Age": "86400",
+};
+
+export async function OPTIONS(): Promise<Response> {
+  return new Response(null, { status: 204, headers: CORS_HEADERS });
+}
 
 const STAGES = [
   "facts",
@@ -32,6 +45,7 @@ const STAGES = [
   "judge",
   "memory",
   "persona",
+  "research",
   "ping",
 ] as const;
 
@@ -124,7 +138,10 @@ function jsonError(error: unknown): NextResponse {
   if (error instanceof LLMError) {
     return NextResponse.json(
       { ok: false, error: error.message, code: error.code, status: error.status },
-      { status: error.status && error.status >= 400 ? 502 : 400 },
+      {
+        status: error.status && error.status >= 400 ? 502 : 400,
+        headers: CORS_HEADERS,
+      },
     );
   }
   return NextResponse.json(
@@ -133,7 +150,7 @@ function jsonError(error: unknown): NextResponse {
       error: (error as Error)?.message || "服务端处理失败",
       code: "UNKNOWN",
     },
-    { status: 500 },
+    { status: 500, headers: CORS_HEADERS },
   );
 }
 
@@ -142,7 +159,7 @@ export async function POST(request: Request): Promise<Response> {
   if (rateLimited(ip, Number(process.env.RATE_LIMIT_PER_5MIN || 120))) {
     return NextResponse.json(
       { ok: false, error: "请求太频繁了，等几分钟再试", code: "RATE_LIMIT" },
-      { status: 429 },
+      { status: 429, headers: CORS_HEADERS },
     );
   }
 
@@ -150,7 +167,7 @@ export async function POST(request: Request): Promise<Response> {
   if (length > 512 * 1024) {
     return NextResponse.json(
       { ok: false, error: "请求体太大", code: "TOO_LARGE" },
-      { status: 413 },
+      { status: 413, headers: CORS_HEADERS },
     );
   }
 
@@ -160,7 +177,19 @@ export async function POST(request: Request): Promise<Response> {
   } catch {
     return NextResponse.json(
       { ok: false, error: "请求格式不对", code: "BAD_REQUEST" },
-      { status: 400 },
+      { status: 400, headers: CORS_HEADERS },
+    );
+  }
+
+  if (body.stage === "research") {
+    const research = await researchWeb(
+      body.profile,
+      clampText(body.payload.question, 8000),
+      request.signal,
+    );
+    return NextResponse.json(
+      { ok: true, data: research },
+      { headers: CORS_HEADERS },
     );
   }
 
@@ -185,6 +214,7 @@ export async function POST(request: Request): Promise<Response> {
         "Cache-Control": "no-cache, no-transform",
         Connection: "keep-alive",
         "X-Accel-Buffering": "no",
+        ...CORS_HEADERS,
       },
     });
   }
@@ -195,7 +225,7 @@ export async function POST(request: Request): Promise<Response> {
       ok: true,
       data: result.data,
       repaired: result.repaired,
-    });
+    }, { headers: CORS_HEADERS });
   } catch (error) {
     return jsonError(error);
   }

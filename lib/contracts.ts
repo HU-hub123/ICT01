@@ -44,8 +44,14 @@ export const composeSchema = loose.refine(
 
 export const memorySchema = loose.refine(
   (value) =>
-    hasAny(value, ["situation", "thinking", "summary", "memories"]),
-  { message: "记忆结果里没有 situation / thinking / summary" },
+    hasAny(value, [
+      "background",
+      "situation",
+      "thinking",
+      "summary",
+      "memories",
+    ]),
+  { message: "记忆结果里没有 background / summary" },
 );
 
 export const judgeSchema = loose.refine((value) => "verdict" in value, {
@@ -86,7 +92,7 @@ export function contractSummary(stage: StageKey): string {
     case "compose":
       return '{"structure":"open","spine":{…},"branches":{…},"blocks":[…],"bias":[…]}';
     case "memory":
-      return '{"situation":[…],"thinking":[…],"summary":"…"}';
+      return '{"domain":"…","background":[…],"tendencies":[…],"summary":"…"}';
     case "judge":
       return '{"verdict":"none|clarify|update_facts|challenge|manual","reason":"…","factDelta":[…]}';
     default:

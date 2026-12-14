@@ -138,6 +138,18 @@ export interface BiasDiagnosis {
   confidence: number;
 }
 
+export interface ResearchSource {
+  title: string;
+  url: string;
+  snippet: string;
+}
+
+export interface ResearchResult {
+  summary: string;
+  sources: ResearchSource[];
+  provider: "deepseek" | "anthropic" | "openai" | "gemini";
+}
+
 export interface StageStep {
   key: string;
   title: string;
@@ -170,6 +182,7 @@ export interface Version {
   blocks: Block[];
   branches: Branch;
   biasDiagnoses: BiasDiagnosis[];
+  research?: ResearchResult;
   memoriesUsed: Array<{
     id: string;
     kind: string;
@@ -256,6 +269,35 @@ export interface SituationItem {
   updatedAt: string;
 }
 
+export type BackgroundSlotKey =
+  | "education"
+  | "location"
+  | "work"
+  | "family"
+  | "constraint"
+  | "other";
+
+export interface BackgroundField {
+  key: string;
+  label: string;
+  value: string;
+}
+
+export interface BackgroundEvidence {
+  quote: string;
+  sessionId: string | null;
+  at: string;
+}
+
+export interface BackgroundSlot {
+  key: BackgroundSlotKey;
+  label: string;
+  fields: BackgroundField[];
+  summary: string;
+  evidence: BackgroundEvidence[];
+  updatedAt: string;
+}
+
 export type ThinkingCategory =
   | "tendency"
   | "value"
@@ -277,6 +319,7 @@ export interface ThinkingPattern {
 
 export interface Profile {
   situation: SituationItem[];
+  background: BackgroundSlot[];
   thinking: ThinkingPattern[];
   summary: string;
   domains: DomainProfile[];

@@ -10,6 +10,7 @@ export type StageKey =
   | "judge"
   | "memory"
   | "persona"
+  | "research"
   | "ping";
 
 export interface StageDef {

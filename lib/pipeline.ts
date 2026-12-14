@@ -16,7 +16,10 @@ import {
 import { deriveFacts, mergeFacts } from "./facts";
 import { callStage } from "@/lib/llm";
 import type { ComposeResult } from "./parse";
-import { situationLines } from "./profile";
+import {
+  backgroundLines,
+  migrateBackground,
+} from "./profile";
 import { resolveTier, stagesFor, type StageDef } from "./stages";
 import type {
   Angle,
@@ -28,6 +31,7 @@ import type {
   Fact,
   FactsRecap,
   Profile,
+  ResearchResult,
   Scene,
   Selection,
   StageStep,
@@ -52,6 +56,7 @@ export interface PipelineInput {
   sessionId: string;
   domain?: string;
   context?: string;
+  research?: ResearchResult | null;
   parentVersionId: string | null;
   versionIndex: number;
   trigger: Version["trigger"];
@@ -124,22 +129,6 @@ function fallbackCompose(
     { type: "action" },
   ];
 
-  const biasDiagnoses: BiasDiagnosis[] = [];
-  for (const selection of selections) {
-    const angle = map[selection.modelId];
-    if (!angle || angle.role !== "check_bias") continue;
-    biasDiagnoses.push({
-      angleId: angle.id,
-      name: angle.name,
-      plain: angle.plain || angle.definition,
-      evidence: clampText(question, 80),
-      manifestation: angle.appliesWhen,
-      question: "如果反过来也成立，你会先改哪一步？",
-      confidence: 0.35,
-    });
-    if (biasDiagnoses.length >= 2) break;
-  }
-
   return {
     structure: "open",
     spine: {
@@ -154,7 +143,7 @@ function fallbackCompose(
     },
     branches: { open: false, leaning: "", why: "", options: [] },
     blocks: ensureCoreBlocks(blocks),
-    biasDiagnoses,
+    biasDiagnoses: [],
   };
 }
 
@@ -210,7 +199,7 @@ export async function runPipeline(
   const factTexts = input.facts
     .filter((fact) => !fact.computed)
     .map((fact) => fact.text);
-  const situation = situationLines(profile, 6);
+  const situation = backgroundLines(profile, 10);
   const thinking = domainTendencyLines(domainProfile, 4);
   const candidateQuery = [
     question,
@@ -248,6 +237,7 @@ export async function runPipeline(
         situation,
         thinking,
         scene,
+        research: input.research || null,
       }, { signal });
       return result.data;
     });
@@ -264,6 +254,7 @@ export async function runPipeline(
         situation,
         thinking,
         scene,
+        research: input.research || null,
       }, { signal });
       return result.data;
     });
@@ -283,6 +274,7 @@ export async function runPipeline(
         situation,
         thinking,
         scene,
+        research: input.research || null,
       }, { signal });
       return result.data;
     });
@@ -344,6 +336,7 @@ export async function runPipeline(
           situation,
           thinking,
           scene,
+          research: input.research || null,
         },
         { signal },
       );
@@ -384,6 +377,7 @@ export async function runPipeline(
         scene,
         mode: tier === "lite" ? "lite" : "full",
         domain: domainPayload,
+        research: input.research || null,
       }, { signal });
       return response.data;
     });
@@ -404,17 +398,13 @@ export async function runPipeline(
     const at = finalBlocks.findIndex((block) => block.type === "facts");
     finalBlocks.splice(at >= 0 ? at + 1 : 1, 0, { type: "bias" });
   }
-  const today = new Date().toISOString().slice(0, 10);
   const usedMemories = [
-    ...profile.situation
-      .filter((item) => !item.validUntil || item.validUntil >= today)
-      .slice(0, 6)
-      .map((item) => ({
-        id: item.id,
-        kind: item.kind,
-        text: item.text,
-        source: "manual",
-      })),
+    ...migrateBackground(profile).background.slice(0, 6).map((slot) => ({
+      id: slot.key,
+      kind: slot.label,
+      text: slot.summary,
+      source: "auto",
+    })),
     ...profile.thinking.slice(0, 6).map((item) => ({
       id: item.id,
       kind: item.category,
@@ -441,6 +431,7 @@ export async function runPipeline(
     blocks: finalBlocks,
     branches: composed.branches,
     biasDiagnoses: composed.biasDiagnoses,
+    research: input.research || undefined,
     memoriesUsed: usedMemories,
     steps,
     modelMeta: {

@@ -78,7 +78,31 @@ describe("契约解析与兜底", () => {
     expect(types).toContain("facts");
     expect(types).not.toContain("angles");
     expect(types).toContain("callout");
-    expect(composed.biasDiagnoses.length).toBeGreaterThan(0);
+    expect(composed.biasDiagnoses).toHaveLength(0);
+  });
+
+  it("bias 不再强制从角度库选，可以用公认效应名", () => {
+    const list = parseBiasDiagnoses(
+      [
+        {
+          name: "沉没成本",
+          plain: "已经投入的 18 个月，会让你继续投。",
+          evidence: "已经投了 18 个月",
+          manifestation: "把过去的投入当成继续的理由",
+          question: "如果今天是第一次决定，你还会投吗？",
+          confidence: 0.6,
+        },
+      ],
+      {
+        map: {},
+        selections: [],
+        question: "已经投了 18 个月，还要不要继续？",
+      },
+    );
+    expect(list).toHaveLength(1);
+    expect(list[0].name).toBe("沉没成本");
+    expect(list[0].angleId).toContain("free:");
+    expect(list[0].evidence).toContain("18 个月");
   });
 
   it("bias 只接受偏差检查类角度", () => {
@@ -95,6 +119,27 @@ describe("契约解析与兜底", () => {
     );
     expect(list).toHaveLength(1);
     expect(list[0].angleId).toBe(biasAngle.id);
+  });
+
+  it("bias 带自由名字时不受角度库 role 限制", () => {
+    const list = parseBiasDiagnoses(
+      [
+        {
+          angleId: otherAngle.id,
+          name: "锚定效应",
+          plain: "第一个数字拽走了判断。",
+          evidence: "原话",
+        },
+      ],
+      {
+        map: { [otherAngle.id]: otherAngle },
+        selections: [],
+        question: "原话",
+      },
+    );
+    expect(list).toHaveLength(1);
+    expect(list[0].name).toBe("锚定效应");
+    expect(list[0].angleId).toContain("free:");
   });
 
   it("judge 结果会把未知 verdict 收成 none", () => {

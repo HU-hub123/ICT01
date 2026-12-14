@@ -11,6 +11,17 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Max-Age": "86400",
+};
+
+export async function OPTIONS(): Promise<Response> {
+  return new Response(null, { status: 204, headers: CORS_HEADERS });
+}
+
 const bodySchema = z.object({
   profile: z.object({
     baseUrl: z.string().min(1).max(500),
@@ -23,7 +34,7 @@ export async function POST(request: Request): Promise<Response> {
   if (rateLimited(ip, Number(process.env.RATE_LIMIT_PER_5MIN || 120))) {
     return NextResponse.json(
       { ok: false, error: "请求太频繁了，等几分钟再试", code: "RATE_LIMIT" },
-      { status: 429 },
+      { status: 429, headers: CORS_HEADERS },
     );
   }
 
@@ -33,7 +44,7 @@ export async function POST(request: Request): Promise<Response> {
   } catch {
     return NextResponse.json(
       { ok: false, error: "请求格式不对", code: "BAD_REQUEST" },
-      { status: 400 },
+      { status: 400, headers: CORS_HEADERS },
     );
   }
 
@@ -68,7 +79,7 @@ export async function POST(request: Request): Promise<Response> {
           }`,
           code: "HTTP",
         },
-        { status: 502 },
+        { status: 502, headers: CORS_HEADERS },
       );
     }
 
@@ -97,7 +108,7 @@ export async function POST(request: Request): Promise<Response> {
       ),
     ].slice(0, 200);
 
-    return NextResponse.json({ ok: true, models });
+    return NextResponse.json({ ok: true, models }, { headers: CORS_HEADERS });
   } catch (error) {
     if (error instanceof LLMError) {
       const status =
@@ -113,7 +124,7 @@ export async function POST(request: Request): Promise<Response> {
         : `连不上接口：${(error as Error)?.message || "未知错误"}`;
     return NextResponse.json(
       { ok: false, error: message, code: "NETWORK" },
-      { status: 502 },
+      { status: 502, headers: CORS_HEADERS },
     );
   } finally {
     clearTimeout(timer);

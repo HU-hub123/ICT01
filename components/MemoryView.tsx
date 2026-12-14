@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
 import { useApp } from "./StoreProvider";
-import { memoryKindLabel, situationDueLabel } from "@/lib/store";
-import { expireSituation } from "@/lib/profile";
+import { expireSituation, migrateBackground } from "@/lib/profile";
 import {
   domainTendencyLines,
   getDomainDef,
   type DomainDef,
 } from "@/lib/domains";
-import type { DomainProfile, DomainTendency } from "@/lib/types";
+import type {
+  BackgroundSlot,
+  DomainProfile,
+  DomainTendency,
+} from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -26,9 +28,9 @@ const TREND_LABELS: Record<string, string> = {
 };
 
 export function MemoryView() {
-  const { store, state } = useApp();
-  const profile = expireSituation(state.profile);
-  const [situationText, setSituationText] = useState("");
+  const { state } = useApp();
+  const profile = migrateBackground(expireSituation(state.profile));
+  const background = profile.background;
 
   const domains = [...profile.domains]
     .filter((domain) => domain.sampleCount > 0 || domain.tendencies.length > 0)
@@ -45,73 +47,34 @@ export function MemoryView() {
           <div>
             <h1 className="page-title">记忆</h1>
             <p className="page-sub">
-              按问题领域积累你的判断倾向；同类问题会不断修正它。人也会变，所以旧证据会慢慢变轻。
+              长期背景按“身份/环境”分槽保存；没提到的槽不会出现。领域倾向会在同类问题里慢慢修正。
             </p>
           </div>
           <span className="mut-sm">
-            长期背景 {profile.situation.length} · 领域 {domains.length}
+            长期背景 {background.length} · 领域 {domains.length}
           </span>
         </div>
 
         <section className="panel" style={{ marginBottom: 16 }}>
           <div className="row" style={{ alignItems: "baseline" }}>
-            <h2 className="section-title">当前处境</h2>
-            <span className="mut-sm">长期稳定的背景</span>
+            <h2 className="section-title">长期背景</h2>
+            <span className="mut-sm">只显示你真正提到过的信息</span>
           </div>
           <p className="mut-sm" style={{ margin: "6px 0 12px" }}>
-            具体日期、考试安排、已经做完的事和已经做出的决定，不放在这里；它们属于那次判断。
+            具体日期、考试安排、一次性的计划、已经做完的事和已经做出的决定，不放在这里；它们属于那次判断。
           </p>
 
-          {profile.situation.length ? (
+          {background.length ? (
             <div className="situation-grid">
-              {profile.situation.map((item) => (
-                <div className="mem-item" key={item.id}>
-                  <p className="mem-text">{item.text}</p>
-                  <div className="mem-meta">
-                    <span className="chip">{memoryKindLabel(item.kind)}</span>
-                    {item.validUntil ? (
-                      <span>{situationDueLabel(item.validUntil)}</span>
-                    ) : null}
-                    <span className="grow" />
-                    <button
-                      type="button"
-                      className="btn sm quiet danger"
-                      onClick={() => store.dropSituation(item.id)}
-                    >
-                      删
-                    </button>
-                  </div>
-                </div>
+              {background.map((slot) => (
+                <BackgroundCard key={slot.key} slot={slot} />
               ))}
             </div>
           ) : (
             <p className="mut-sm">
-              还没有长期背景。比如“在绵阳上大学，家在简阳”。
+              还没有长期背景。比如“计算机科学专业大一学生，家在简阳”。
             </p>
           )}
-
-          <div className="memory-add">
-            <input
-              className="input"
-              value={situationText}
-              placeholder="在绵阳上大学，家在简阳"
-              onChange={(event) => setSituationText(event.target.value)}
-            />
-            <button
-              type="button"
-              className="btn primary"
-              onClick={() => {
-                if (!situationText.trim()) {
-                  store.warn("先写一句");
-                  return;
-                }
-                store.addSituation(situationText, null);
-                setSituationText("");
-              }}
-            >
-              加进背景
-            </button>
-          </div>
         </section>
 
         <div className="domain-section-head">
@@ -142,6 +105,50 @@ export function MemoryView() {
           倾向只是“过去更像这样”，不是这次的事实，也不是给你贴标签。这次和过去不一样时，判断会把它当作例外或变化。
         </p>
       </div>
+    </div>
+  );
+}
+
+function BackgroundCard({ slot }: { slot: BackgroundSlot }) {
+  const { store } = useApp();
+  return (
+    <div className="mem-item bg-card">
+      <div className="row" style={{ alignItems: "baseline" }}>
+        <span className="chip">{slot.label}</span>
+        <span className="grow" />
+        <button
+          type="button"
+          className="btn sm quiet danger"
+          onClick={() => {
+            if (window.confirm(`删除「${slot.label}」这条背景？`)) {
+              store.dropBackgroundSlot(slot.key);
+            }
+          }}
+        >
+          删
+        </button>
+      </div>
+      <div className="bg-fields">
+        {slot.fields.map((field) => (
+          <div className="bg-field" key={field.key}>
+            <span>{field.label}</span>
+            <b>{field.value}</b>
+          </div>
+        ))}
+      </div>
+      {slot.evidence.length ? (
+        <details className="evidence">
+          <summary>看依据</summary>
+          <ul>
+            {slot.evidence.map((item, index) => (
+              <li key={`${item.at}-${index}`}>
+                「{item.quote}」
+                <span className="mut-sm"> · {formatDate(item.at)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </div>
   );
 }

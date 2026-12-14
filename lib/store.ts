@@ -16,12 +16,17 @@ import { migrateLegacy } from "./migration";
 import type { JudgeResult, MemoryResult } from "./parse";
 import { runPipeline } from "./pipeline";
 import {
+  applyBackgroundMemory,
   applyMemory,
+  backgroundFromText,
+  backgroundLines,
   emptyProfile,
   expireSituation,
   isConfirmedPattern,
   isDurableSituation,
   looksLikePatternEvidence,
+  mergeBackgroundSlots,
+  migrateBackground,
   sanitizeProfile,
   sanitizeSummary,
 } from "./profile";
@@ -37,6 +42,7 @@ import type {
   Fact,
   LedgerStats,
   Profile,
+  ResearchResult,
   Review,
   Scene,
   Session,
@@ -408,7 +414,7 @@ export class Store {
       sessions.find((item) => !item.deletedAt)?.id ||
       null;
 
-    profile = expireSituation(profile);
+    profile = migrateBackground(expireSituation(profile));
 
     this.set(
       (state) => ({
@@ -821,6 +827,16 @@ export class Store {
       profile: {
         ...state.profile,
         situation: state.profile.situation.filter((item) => item.id !== id),
+      },
+    }));
+  }
+
+  dropBackgroundSlot(key: string): void {
+    this.set((state) => ({
+      ...state,
+      profile: {
+        ...state.profile,
+        background: state.profile.background.filter((slot) => slot.key !== key),
       },
     }));
   }
@@ -1518,6 +1534,18 @@ export class Store {
     };
 
     try {
+      const research = await callStage<ResearchResult | null>(
+        api,
+        "research",
+        {
+          question: context
+            ? `${session.question}\n${context}`
+            : session.question,
+        },
+        { signal: abort.signal },
+      )
+        .then((result) => result.data)
+        .catch(() => null);
       const version = await runPipeline(
         {
           question: session.question,
@@ -1525,6 +1553,7 @@ export class Store {
           sessionId: session.id,
           domain: session.domain,
           context,
+          research,
           parentVersionId: baseVersion?.id || null,
           versionIndex: (session.versions.at(-1)?.index || 0) + 1,
           trigger,
@@ -1740,6 +1769,7 @@ export class Store {
         confirmedFacts: version.factsRecap.confirmedFacts,
         chatTail,
         existingSituation: this.state.profile.situation.map((item) => item.text),
+        existingBackground: backgroundLines(this.state.profile),
         domain: {
           key: domain.key,
           label: domain.label,
@@ -1796,17 +1826,27 @@ export class Store {
       const summary = sanitizeSummary(data.summary);
       merged.summary = summary || merged.summary;
 
-      const withSituation = applyMemory({
-        profile: this.state.profile,
-        question: session.question,
-        userText: chatTail,
-        sessionId: session.id,
-        situation: data.situation || [],
-        thinking: [],
-        summary: "",
-      });
+      const backgroundResult = data.background?.length
+        ? applyBackgroundMemory(this.state.profile, data.background, {
+            sessionId: session.id,
+            quote: chatTail.slice(-120),
+          })
+        : data.situation?.length
+          ? (() => {
+              const slots = data.situation.flatMap((item) =>
+                backgroundFromText(item.text),
+              );
+              return {
+                profile: mergeBackgroundSlots(this.state.profile, slots, {
+                  sessionId: session.id,
+                  quote: chatTail.slice(-120),
+                }),
+                added: slots.length,
+              };
+            })()
+          : { profile: this.state.profile, added: 0 };
       const nextProfile = applyDomainMerge(
-        withSituation.profile,
+        backgroundResult.profile,
         merged,
         session.id,
       );
@@ -1840,10 +1880,10 @@ export class Store {
         }
       }
 
-      const added = withSituation.addedSituation + incoming.length;
+      const added = backgroundResult.added + incoming.length;
       if (added > 0) {
         this.warn(
-          `记下 ${withSituation.addedSituation} 条长期背景、${incoming.length} 条领域倾向`,
+          `记下 ${backgroundResult.added} 条长期背景、${incoming.length} 条领域倾向`,
         );
       }
     } catch {

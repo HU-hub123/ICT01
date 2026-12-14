@@ -1,5 +1,8 @@
 import { deriveFacts } from "./facts";
 import type {
+  BackgroundField,
+  BackgroundSlot,
+  BackgroundSlotKey,
   DomainEvidence,
   DomainProfile,
   DomainTendency,
@@ -31,6 +34,7 @@ export const THINKING_CATEGORY_LABELS: Record<ThinkingCategory, string> = {
 export function emptyProfile(): Profile {
   return {
     situation: [],
+    background: [],
     thinking: [],
     summary: "",
     domains: [],
@@ -70,6 +74,520 @@ export function sanitizeSituation(value: unknown): SituationItem | null {
     createdAt: clampText(row.createdAt, 40) || nowIso(),
     updatedAt: clampText(row.updatedAt, 40) || nowIso(),
   };
+}
+
+export const BACKGROUND_SLOT_LABELS: Record<BackgroundSlotKey, string> = {
+  education: "教育",
+  location: "所在地",
+  work: "工作",
+  family: "家庭",
+  constraint: "长期约束",
+  other: "其他背景",
+};
+
+export const BACKGROUND_FIELD_LABELS: Record<string, string> = {
+  school: "学校",
+  major: "专业",
+  year: "年级",
+  degree: "学历",
+  home: "家乡",
+  current: "常住地",
+  schoolLocation: "学校所在地",
+  role: "职业",
+  company: "单位",
+  years: "年限",
+  structure: "家庭结构",
+  responsibility: "长期责任",
+  kind: "约束",
+  detail: "说明",
+  text: "背景",
+};
+
+const BACKGROUND_SLOT_ALIASES: Record<string, BackgroundSlotKey> = {
+  education: "education",
+  edu: "education",
+  教育: "education",
+  学校: "education",
+  学历: "education",
+  location: "location",
+  所在地: "location",
+  地点: "location",
+  城市: "location",
+  work: "work",
+  工作: "work",
+  职业: "work",
+  family: "family",
+  家庭: "family",
+  constraint: "constraint",
+  约束: "constraint",
+  长期约束: "constraint",
+  other: "other",
+  其他: "other",
+  其他背景: "other",
+};
+
+export function backgroundSlotLabel(key: BackgroundSlotKey): string {
+  return BACKGROUND_SLOT_LABELS[key] || "其他背景";
+}
+
+export function backgroundFieldLabel(key: string): string {
+  return BACKGROUND_FIELD_LABELS[key] || key;
+}
+
+export function isBackgroundSlotKey(value: unknown): value is BackgroundSlotKey {
+  return (
+    typeof value === "string" &&
+    ["education", "location", "work", "family", "constraint", "other"].includes(
+      value,
+    )
+  );
+}
+
+export function inferBackgroundSlot(value: unknown): BackgroundSlotKey {
+  const key = String(value || "").trim();
+  if (isBackgroundSlotKey(key)) return key;
+  return BACKGROUND_SLOT_ALIASES[key] || "other";
+}
+
+/**
+ * 背景 = 对一个人长期起作用的历史情况/现实环境：
+ * 身份、阶段、学校/专业、所在地、工作、家庭结构、长期责任与约束。
+ * 这次在纠结什么、一次性的日期/计划/决定，都不算背景。
+ */
+export function isDurableBackground(text: string): boolean {
+  const value = String(text || "").trim();
+  if (!value) return false;
+  if (!isDurableSituation(value)) return false;
+  if (/(考虑|纠结|犹豫|要不要|该不该|打算|计划|准备|想|希望|如果|假如)/.test(value)) {
+    return false;
+  }
+  return true;
+}
+
+function cleanFieldValue(value: unknown, max = 60): string {
+  return clampText(value, max)
+    .replace(/^[，,。.；;：:\s]+/, "")
+    .replace(/[，,。.；;：:\s]+$/, "")
+    .trim();
+}
+
+function field(key: string, value: unknown): BackgroundField | null {
+  const clean = cleanFieldValue(value);
+  if (!clean) return null;
+  return { key, label: backgroundFieldLabel(key), value: clean };
+}
+
+function uniqueFields(fields: BackgroundField[]): BackgroundField[] {
+  const map = new Map<string, BackgroundField>();
+  for (const item of fields) {
+    if (!item.value) continue;
+    const existing = map.get(item.key);
+    if (!existing) {
+      map.set(item.key, item);
+      continue;
+    }
+    const a = normalizeKey(existing.value);
+    const b = normalizeKey(item.value);
+    map.set(
+      item.key,
+      a.includes(b) ? existing : b.includes(a) ? item : item,
+    );
+  }
+  return [...map.values()];
+}
+
+function educationFields(text: string): BackgroundField[] {
+  const fields: BackgroundField[] = [];
+  const major = text.match(/([\u4e00-\u9fa5A-Za-z]{2,15})专业/);
+  if (major?.[1]) {
+    const item = field("major", major[1]);
+    if (item) fields.push(item);
+  }
+  for (const match of text.matchAll(
+    /([\u4e00-\u9fa5]{2,12}(?:大学|学院|中学|高中))/g,
+  )) {
+    const name = match[1];
+    const prefix = name.slice(0, name.length - 2);
+    if (/(上|读|在|进|考)$/.test(prefix)) continue;
+    const item = field("school", name);
+    if (item) fields.push(item);
+    break;
+  }
+  const year = text.match(/(大一|大二|大三|大四|研一|研二|研三|博一|博二|博三)/);
+  if (year?.[1]) {
+    const item = field("year", year[1]);
+    if (item) fields.push(item);
+  }
+  const degree = text.match(/(本科|硕士|博士|专科|研究生)/);
+  if (degree?.[1]) {
+    const item = field("degree", degree[1]);
+    if (item) fields.push(item);
+  }
+  return uniqueFields(fields);
+}
+
+function locationFields(text: string): BackgroundField[] {
+  const fields: BackgroundField[] = [];
+  const home = text.match(/家(?:在|住)\s*([\u4e00-\u9fa5]{2,12})/);
+  if (home?.[1]) {
+    const item = field("home", home[1]);
+    if (item) fields.push(item);
+  }
+  const current = text.match(/(?:住在|常住|人在|生活在)\s*([\u4e00-\u9fa5]{2,12})/);
+  if (current?.[1]) {
+    const item = field("current", current[1]);
+    if (item) fields.push(item);
+  }
+  const schoolLocation =
+    text.match(/(?:学校|大学|学院)在\s*([\u4e00-\u9fa5]{2,12})/) ||
+    text.match(/在\s*([\u4e00-\u9fa5]{2,8})\s*(?:上|读)大学/);
+  if (schoolLocation?.[1]) {
+    const item = field("schoolLocation", schoolLocation[1]);
+    if (item) fields.push(item);
+  }
+  return uniqueFields(fields);
+}
+
+function summaryForFields(
+  key: BackgroundSlotKey,
+  fields: BackgroundField[],
+  fallback: string,
+): string {
+  if (key === "education") {
+    const order = ["school", "major", "year", "degree"];
+    const parts = order
+      .map((name) => fields.find((item) => item.key === name)?.value)
+      .filter(Boolean);
+    return parts.length ? parts.join(" · ") : fallback;
+  }
+  if (key === "location") {
+    const parts = [
+      fields.find((item) => item.key === "home")
+        ? `家在${fields.find((item) => item.key === "home")?.value}`
+        : "",
+      fields.find((item) => item.key === "schoolLocation")
+        ? `学校在${fields.find((item) => item.key === "schoolLocation")?.value}`
+        : "",
+      fields.find((item) => item.key === "current")
+        ? `常住${fields.find((item) => item.key === "current")?.value}`
+        : "",
+    ].filter(Boolean);
+    return parts.length ? parts.join(" · ") : fallback;
+  }
+  return fallback;
+}
+
+function slotFromText(text: string): BackgroundSlot[] {
+  const value = cleanFieldValue(text, 160);
+  if (!value || !isDurableBackground(value)) return [];
+  const slots: BackgroundSlot[] = [];
+  const now = nowIso();
+  const evidence = { quote: value, sessionId: null, at: now };
+
+  const education = educationFields(value);
+  if (education.length) {
+    slots.push({
+      key: "education",
+      label: BACKGROUND_SLOT_LABELS.education,
+      fields: education,
+      summary: summaryForFields("education", education, value),
+      evidence: [evidence],
+      updatedAt: now,
+    });
+  }
+  const location = locationFields(value);
+  if (location.length) {
+    slots.push({
+      key: "location",
+      label: BACKGROUND_SLOT_LABELS.location,
+      fields: location,
+      summary: summaryForFields("location", location, value),
+      evidence: [evidence],
+      updatedAt: now,
+    });
+  }
+  if (
+    !education.length &&
+    !location.length &&
+    /(工作|在职|上班|公司|单位|职业|职位|岗位|实习|创业|自由职业)/.test(
+      value,
+    )
+  ) {
+    slots.push({
+      key: "work",
+      label: BACKGROUND_SLOT_LABELS.work,
+      fields: [{ key: "detail", label: "说明", value }],
+      summary: value,
+      evidence: [evidence],
+      updatedAt: now,
+    });
+  }
+  if (/(父母|家人|家庭|已婚|孩子|独生|照顾)/.test(value)) {
+    slots.push({
+      key: "family",
+      label: BACKGROUND_SLOT_LABELS.family,
+      fields: [{ key: "detail", label: "说明", value }],
+      summary: value,
+      evidence: [evidence],
+      updatedAt: now,
+    });
+  }
+  if (/(长期|身体|健康|经济|房贷|异地|编制|不能|必须|负担)/.test(value)) {
+    slots.push({
+      key: "constraint",
+      label: BACKGROUND_SLOT_LABELS.constraint,
+      fields: [{ key: "detail", label: "说明", value }],
+      summary: value,
+      evidence: [evidence],
+      updatedAt: now,
+    });
+  }
+  if (!slots.length) {
+    slots.push({
+      key: "other",
+      label: BACKGROUND_SLOT_LABELS.other,
+      fields: [{ key: "text", label: "背景", value }],
+      summary: value,
+      evidence: [evidence],
+      updatedAt: now,
+    });
+  }
+  return slots;
+}
+
+export function backgroundFromText(text: string): BackgroundSlot[] {
+  return slotFromText(text);
+}
+
+function mergeFields(
+  existing: BackgroundField[],
+  incoming: BackgroundField[],
+): BackgroundField[] {
+  const map = new Map(existing.map((item) => [item.key, item]));
+  for (const item of incoming) {
+    const current = map.get(item.key);
+    if (!current) {
+      map.set(item.key, item);
+      continue;
+    }
+    const a = normalizeKey(current.value);
+    const b = normalizeKey(item.value);
+    if (a === b) continue;
+    map.set(item.key, a.includes(b) ? current : b.includes(a) ? item : item);
+  }
+  return [...map.values()];
+}
+
+function mergeSlot(
+  profile: Profile,
+  incoming: BackgroundSlot,
+  sessionId: string | null,
+  quote: string,
+): Profile {
+  const now = nowIso();
+  const slots = profile.background.map((slot) => ({
+    ...slot,
+    fields: [...slot.fields],
+    evidence: [...slot.evidence],
+  }));
+  const existing = slots.find((slot) => slot.key === incoming.key);
+  if (!existing) {
+    slots.push({
+      ...incoming,
+      evidence: [
+        ...incoming.evidence,
+        { quote: quote || incoming.summary, sessionId, at: now },
+      ].slice(-5),
+    });
+  } else {
+    existing.fields = mergeFields(existing.fields, incoming.fields);
+    existing.summary = summaryForFields(
+      existing.key,
+      existing.fields,
+      incoming.summary || existing.summary,
+    );
+    existing.evidence = [
+      ...existing.evidence,
+      { quote: quote || incoming.summary, sessionId, at: now },
+    ]
+      .filter(
+        (item, index, list) =>
+          list.findIndex(
+            (other) =>
+              normalizeKey(other.quote) === normalizeKey(item.quote) &&
+              other.sessionId === item.sessionId,
+          ) === index,
+      )
+      .slice(-5);
+    existing.updatedAt = now;
+  }
+  const order: BackgroundSlotKey[] = [
+    "education",
+    "location",
+    "work",
+    "family",
+    "constraint",
+    "other",
+  ];
+  return {
+    ...profile,
+    background: slots.sort(
+      (a, b) => order.indexOf(a.key) - order.indexOf(b.key),
+    ),
+    situation: [],
+    updatedAt: now,
+  };
+}
+
+export function mergeBackgroundSlots(
+  profile: Profile,
+  slots: BackgroundSlot[],
+  context: { sessionId: string | null; quote?: string } = {
+    sessionId: null,
+  },
+): Profile {
+  let next = { ...profile, background: [...profile.background] };
+  for (const slot of slots) {
+    if (!slot.fields.length) continue;
+    next = mergeSlot(
+      next,
+      slot,
+      context.sessionId,
+      context.quote || slot.summary,
+    );
+  }
+  return next;
+}
+
+export function migrateBackground(profile: Profile): Profile {
+  if (profile.background.length) return profile;
+  if (!profile.situation.length) return profile;
+  let next: Profile = { ...profile, background: [] };
+  for (const item of profile.situation) {
+    const slots = slotFromText(item.text);
+    next = mergeBackgroundSlots(next, slots, {
+      sessionId: item.sourceSessionId,
+      quote: item.text,
+    });
+  }
+  return next;
+}
+
+export function backgroundLines(profile: Profile, max = 10): string[] {
+  const source =
+    profile.background.length > 0
+      ? profile.background
+      : migrateBackground(profile).background;
+  return source.slice(0, max).map((slot) => {
+    const details = slot.fields
+      .map((item) => `${item.label}：${item.value}`)
+      .join("；");
+    return `${slot.label}：${slot.summary || details}`;
+  });
+}
+
+export function backgroundSummary(profile: Profile): string {
+  return backgroundLines(profile).join("；");
+}
+
+export function sanitizeBackgroundSlot(value: unknown): BackgroundSlot | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const key = inferBackgroundSlot(row.key);
+  const fields = Array.isArray(row.fields)
+    ? row.fields.slice(0, 8).flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const ref = item as Record<string, unknown>;
+        const fieldKey = clampText(ref.key, 30);
+        const fieldValue = clampText(ref.value, 100);
+        if (!fieldKey || !fieldValue) return [];
+        return [
+          {
+            key: fieldKey,
+            label:
+              clampText(ref.label, 20) || backgroundFieldLabel(fieldKey),
+            value: fieldValue,
+          },
+        ];
+      })
+    : [];
+  if (!fields.length) return null;
+  const evidence = Array.isArray(row.evidence)
+    ? row.evidence.slice(0, 5).flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const ref = item as Record<string, unknown>;
+        const quote = clampText(ref.quote, 120);
+        if (!quote) return [];
+        return [
+          {
+            quote,
+            sessionId:
+              typeof ref.sessionId === "string" ? ref.sessionId : null,
+            at: clampText(ref.at, 40) || nowIso(),
+          },
+        ];
+      })
+    : [];
+  return {
+    key,
+    label: clampText(row.label, 20) || BACKGROUND_SLOT_LABELS[key],
+    fields,
+    summary:
+      clampText(row.summary, 180) ||
+      summaryForFields(key, fields, fields[0].value),
+    evidence,
+    updatedAt: clampText(row.updatedAt, 40) || nowIso(),
+  };
+}
+
+export function applyBackgroundMemory(
+  profile: Profile,
+  incoming: Array<{
+    slot?: unknown;
+    fields?: unknown;
+    summary?: unknown;
+    evidenceQuote?: unknown;
+  }>,
+  context: { sessionId: string | null; quote?: string },
+): { profile: Profile; added: number } {
+  let next = profile;
+  let added = 0;
+  for (const item of incoming) {
+    const key = inferBackgroundSlot(item.slot);
+    const fields = Array.isArray(item.fields)
+      ? item.fields.slice(0, 8).flatMap((fieldItem) => {
+          if (!fieldItem || typeof fieldItem !== "object") return [];
+          const row = fieldItem as Record<string, unknown>;
+          const fieldKey = clampText(row.key, 30);
+          const value = cleanFieldValue(row.value);
+          if (!fieldKey || !value) return [];
+          return [
+            {
+              key: fieldKey,
+              label:
+                clampText(row.label, 20) || backgroundFieldLabel(fieldKey),
+              value,
+            },
+          ];
+        })
+      : [];
+    const quote = clampText(item.evidenceQuote, 120) || context.quote || "";
+    if (!fields.length) continue;
+    if (quote && !isDurableBackground(quote)) continue;
+    const slot: BackgroundSlot = {
+      key,
+      label: BACKGROUND_SLOT_LABELS[key],
+      fields: uniqueFields(fields),
+      summary:
+        clampText(item.summary, 180) ||
+        summaryForFields(key, fields, fields[0].value),
+      evidence: [],
+      updatedAt: nowIso(),
+    };
+    next = mergeSlot(next, slot, context.sessionId, quote);
+    added += 1;
+  }
+  return { profile: next, added };
 }
 
 export function sanitizeThinking(value: unknown): ThinkingPattern | null {
@@ -123,6 +641,12 @@ export function sanitizeProfile(value: unknown): Profile {
           .map(sanitizeSituation)
           .filter((item): item is SituationItem => Boolean(item))
           .slice(0, 20)
+      : [],
+    background: Array.isArray(row.background)
+      ? row.background
+          .map(sanitizeBackgroundSlot)
+          .filter((item): item is BackgroundSlot => Boolean(item))
+          .slice(0, 10)
       : [],
     thinking: Array.isArray(row.thinking)
       ? row.thinking

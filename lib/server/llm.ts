@@ -121,24 +121,199 @@ export function modelsUrlFromChat(chatUrl: string): string {
   return chatUrl.replace(/\/chat\/completions$/, "/models");
 }
 
+type ApiFormat = "openai" | "anthropic" | "gemini";
+
+function apiFormat(raw: string): ApiFormat {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return "openai";
+  }
+  const host = url.hostname.toLowerCase();
+  const path = url.pathname.replace(/\/+$/, "");
+  if (
+    host === "api.anthropic.com" ||
+    /\/anthropic\/v1$/i.test(path) ||
+    /\/anthropic$/i.test(path)
+  ) {
+    return "anthropic";
+  }
+  if (
+    host === "generativelanguage.googleapis.com" &&
+    !/\/openai$/i.test(path)
+  ) {
+    return "gemini";
+  }
+  return "openai";
+}
+
+function resolveTarget(profile: Pick<ApiProfile, "baseUrl" | "model">): {
+  format: ApiFormat;
+  url: string;
+} {
+  // 先走一遍校验：协议、内网限制、账号密码。
+  normalizeBaseUrl(profile.baseUrl);
+  const raw = new URL(profile.baseUrl.trim());
+  const format = apiFormat(profile.baseUrl);
+  if (format === "openai") {
+    return { format, url: normalizeBaseUrl(profile.baseUrl) };
+  }
+  if (format === "anthropic") {
+    let path = raw.pathname.replace(/\/+$/, "");
+    if (/\/v1$/i.test(path)) {
+      path = `${path}/messages`;
+    } else if (!/\/messages$/i.test(path)) {
+      path = `${path}/v1/messages`;
+    }
+    raw.pathname = path;
+    raw.search = "";
+    raw.hash = "";
+    return { format, url: raw.toString() };
+  }
+  let path = raw.pathname.replace(/\/+$/, "");
+  if (!/\/v1beta$/i.test(path)) {
+    path = `${path}/v1beta`;
+  }
+  raw.pathname = `${path}/models/${encodeURIComponent(
+    profile.model,
+  )}:generateContent`;
+  raw.search = "";
+  raw.hash = "";
+  return { format, url: raw.toString() };
+}
+
+function completionHeaders(
+  format: ApiFormat,
+  apiKey: string,
+  stream: boolean,
+): Record<string, string> {
+  if (format === "anthropic") {
+    return {
+      "Content-Type": "application/json",
+      "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01",
+      Accept: stream ? "text/event-stream" : "application/json",
+    };
+  }
+  if (format === "gemini") {
+    return {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+      Accept: stream ? "text/event-stream" : "application/json",
+    };
+  }
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${apiKey}`,
+    ...(stream ? { Accept: "text/event-stream" } : {}),
+  };
+}
+
+function completionBody(
+  format: ApiFormat,
+  profile: Pick<ApiProfile, "model">,
+  messages: ChatMessage[],
+  temperature: number,
+  maxTokens: number,
+  stream: boolean,
+): Record<string, unknown> {
+  if (format === "anthropic") {
+    const system = messages
+      .filter((message) => message.role === "system")
+      .map((message) => message.content)
+      .join("\n\n");
+    return {
+      model: profile.model,
+      system,
+      messages: messages
+        .filter((message) => message.role !== "system")
+        .map((message) => ({
+          role: message.role === "assistant" ? "assistant" : "user",
+          content: message.content,
+        })),
+      max_tokens: maxTokens,
+      temperature,
+      stream,
+    };
+  }
+  if (format === "gemini") {
+    const system = messages
+      .filter((message) => message.role === "system")
+      .map((message) => message.content)
+      .join("\n\n");
+    return {
+      system_instruction: system ? { parts: [{ text: system }] } : undefined,
+      contents: messages
+        .filter((message) => message.role !== "system")
+        .map((message) => ({
+          role: message.role === "assistant" ? "model" : "user",
+          parts: [{ text: message.content }],
+        })),
+      generationConfig: {
+        temperature,
+        maxOutputTokens: maxTokens,
+        responseMimeType: "application/json",
+      },
+    };
+  }
+  return {
+    model: profile.model,
+    messages,
+    temperature,
+    stream,
+    max_tokens: maxTokens,
+  };
+}
+
 function extractContent(data: unknown): string {
   if (!data || typeof data !== "object") return "";
-  const choices = (data as { choices?: unknown }).choices;
-  if (!Array.isArray(choices) || !choices.length) return "";
-  const first = choices[0] as Record<string, unknown>;
-  const message = first.message as Record<string, unknown> | undefined;
-  const content = message?.content ?? first.text ?? first.delta;
-  if (typeof content === "string") return content;
-  if (Array.isArray(content)) {
-    return content
-      .map((part) =>
-        typeof part === "string"
-          ? part
-          : typeof (part as { text?: unknown })?.text === "string"
+  const row = data as Record<string, unknown>;
+  const choices = row.choices;
+  if (Array.isArray(choices) && choices.length) {
+    const first = choices[0] as Record<string, unknown>;
+    const message = first.message as Record<string, unknown> | undefined;
+    const content = message?.content ?? first.text ?? first.delta;
+    if (typeof content === "string") return content;
+    if (Array.isArray(content)) {
+      return content
+        .map((part) =>
+          typeof part === "string"
+            ? part
+            : typeof (part as { text?: unknown })?.text === "string"
+              ? String((part as { text: string }).text)
+              : "",
+        )
+        .join("");
+    }
+  }
+  // Anthropic Messages: content: [{ type: "text", text }]
+  if (Array.isArray(row.content)) {
+    return row.content
+      .map((part) => {
+        if (!part || typeof part !== "object") return "";
+        const block = part as Record<string, unknown>;
+        return block.type === "text" && typeof block.text === "string"
+          ? block.text
+          : "";
+      })
+      .join("");
+  }
+  // Gemini: candidates[0].content.parts[].text
+  const candidates = row.candidates;
+  if (Array.isArray(candidates) && candidates.length) {
+    const first = candidates[0] as Record<string, unknown>;
+    const content = first.content as Record<string, unknown> | undefined;
+    const parts = content?.parts;
+    if (Array.isArray(parts)) {
+      return parts
+        .map((part) =>
+          typeof (part as { text?: unknown })?.text === "string"
             ? String((part as { text: string }).text)
             : "",
-      )
-      .join("");
+        )
+        .join("");
+    }
   }
   return "";
 }
@@ -157,7 +332,8 @@ async function requestCompletion(
     retries = 1,
   } = options;
 
-  const endpoint = normalizeBaseUrl(profile.baseUrl);
+  const target = resolveTarget(profile);
+  const endpoint = target.url;
   const controller = new AbortController();
   const timer = setTimeout(
     () => controller.abort(new LLMError("TIMEOUT", "模型响应超时")),
@@ -167,13 +343,19 @@ async function requestCompletion(
   signal?.addEventListener("abort", onAbort, { once: true });
 
   const body: Record<string, unknown> = {
-    model: profile.model,
-    messages,
-    temperature,
-    stream: false,
-    ...extra,
+    ...completionBody(
+      target.format,
+      profile,
+      messages,
+      temperature,
+      maxTokens,
+      false,
+    ),
+    ...(target.format === "openai" ? extra : {}),
   };
-  if (maxTokens > 0) body.max_tokens = maxTokens;
+  if (target.format === "openai" && maxTokens <= 0) {
+    delete body.max_tokens;
+  }
 
   let lastError: unknown = null;
   const attempts = Math.max(0, retries) + 1;
@@ -183,10 +365,11 @@ async function requestCompletion(
       try {
         const response = await fetch(endpoint, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${profile.apiKey}`,
-          },
+          headers: completionHeaders(
+            target.format,
+            profile.apiKey,
+            false,
+          ),
           body: JSON.stringify(body),
           signal: controller.signal,
           cache: "no-store",
@@ -290,20 +473,33 @@ export function sseStream(
     async start(streamController) {
       let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
       try {
-        const endpoint = normalizeBaseUrl(profile.baseUrl);
+        const target = resolveTarget(profile);
+        if (target.format !== "openai") {
+          // Gemini/Anthropic 的原生流格式不同；先降级为一次完整返回，
+          // 前端仍然能按同一套 SSE 协议渲染。
+          const result = await completeJson({
+            ...options,
+            signal: controller.signal,
+            timeoutMs: options.timeoutMs ?? 90_000,
+          });
+          if (result.text) streamController.enqueue(send({ delta: result.text }));
+          streamController.enqueue(encoder.encode("data: [DONE]\n\n"));
+          streamController.close();
+          return;
+        }
+        const endpoint = target.url;
         const response = await fetch(endpoint, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${profile.apiKey}`,
-            Accept: "text/event-stream",
-          },
+          headers: completionHeaders(target.format, profile.apiKey, true),
           body: JSON.stringify({
-            model: profile.model,
-            messages,
-            temperature,
-            max_tokens: maxTokens,
-            stream: true,
+            ...completionBody(
+              target.format,
+              profile,
+              messages,
+              temperature,
+              maxTokens,
+              true,
+            ),
           }),
           signal: controller.signal,
           cache: "no-store",

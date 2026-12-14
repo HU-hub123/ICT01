@@ -171,11 +171,10 @@ export function parseBiasDiagnoses(
   value: unknown,
   {
     map,
-    selections,
     question,
   }: {
     map: Record<string, Angle>;
-    selections: Selection[];
+    selections?: Selection[];
     question: string;
   },
 ): BiasDiagnosis[] {
@@ -184,45 +183,53 @@ export function parseBiasDiagnoses(
   const seen = new Set<string>();
 
   for (const item of list) {
+    if (!item || typeof item !== "object") continue;
     const row = record(item);
     const angleId = clampText(row.angleId, 80);
-    const angle = map[angleId];
-    if (!angle || angle.role !== "check_bias" || seen.has(angleId)) continue;
+    const angle = angleId ? map[angleId] : undefined;
+    const customName = clampText(row.name, 40);
+    // 角度库里的非偏差角度不能冒充偏差；但模型自己给了公认名字时按自由条目处理。
+    if (
+      angleId &&
+      angle &&
+      angle.role !== "check_bias" &&
+      !customName
+    ) {
+      continue;
+    }
+    const name =
+      customName ||
+      (angle?.role === "check_bias" ? angle.name : "");
     const evidence = clampText(row.evidence, 120);
-    const manifestation = clampText(row.manifestation, 160) || angle.appliesWhen;
-    const questionText =
-      clampText(row.question, 80) ||
-      "如果换成相反的情况，你还会这样选吗？";
-    seen.add(angleId);
+    if (!name || !evidence) continue;
+    const key = normalizeKey(name);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const plain =
+      clampText(row.plain, 200) ||
+      (angle?.role === "check_bias"
+        ? angle.plain || angle.definition
+        : "一种这次可能正在发生的判断偏差。");
+    const manifestation =
+      clampText(row.manifestation, 160) ||
+      (angle?.role === "check_bias" ? angle.appliesWhen : plain);
     out.push({
-      angleId,
-      name: angle.name,
-      plain: angle.plain || angle.definition,
+      angleId:
+        angle?.role === "check_bias"
+          ? angle.id
+          : `free:${key.slice(0, 60)}`,
+      name,
+      plain,
       evidence: evidence || clampText(question, 80),
       manifestation,
-      question: questionText,
-      confidence: clampNumber(row.confidence ?? 0.6, 0, 1),
+      question:
+        clampText(row.question, 80) ||
+        "如果换成相反的情况，你还会这样选吗？",
+      confidence: clampNumber(row.confidence ?? 0.55, 0, 1),
     });
     if (out.length >= 2) break;
   }
 
-  if (out.length) return out;
-
-  for (const selection of selections) {
-    const angle = map[selection.modelId];
-    if (!angle || angle.role !== "check_bias" || seen.has(angle.id)) continue;
-    seen.add(angle.id);
-    out.push({
-      angleId: angle.id,
-      name: angle.name,
-      plain: angle.plain || angle.definition,
-      evidence: clampText(question, 80),
-      manifestation: angle.appliesWhen,
-      question: "如果反过来也成立，你会先改哪一步？",
-      confidence: 0.4,
-    });
-    if (out.length >= 2) break;
-  }
   return out;
 }
 
@@ -363,6 +370,12 @@ export interface MemoryResult {
   domainLabel: string;
   parentDomain: string | null;
   domainNote: string;
+  background: Array<{
+    slot: string;
+    fields: Array<{ key: string; label: string; value: string }>;
+    evidenceQuote: string;
+    summary: string;
+  }>;
   situation: Array<{
     text: string;
     kind: "event" | "constraint" | "context";
@@ -473,11 +486,44 @@ export function parseMemory(data: unknown): MemoryResult {
     });
 
   const parentDomainRaw = clampText(raw.parentDomain, 80);
+  const background = (Array.isArray(raw.background) ? raw.background : [])
+    .slice(0, 6)
+    .flatMap((item) => {
+      const row = record(item);
+      const slot = clampText(row.slot, 30);
+      if (!slot) return [];
+      const fields = (Array.isArray(row.fields) ? row.fields : [])
+        .slice(0, 8)
+        .flatMap((field) => {
+          if (!field || typeof field !== "object") return [];
+          const ref = field as Record<string, unknown>;
+          const key = clampText(ref.key, 30);
+          const value = clampText(ref.value, 100);
+          if (!key || !value) return [];
+          return [
+            {
+              key,
+              label: clampText(ref.label, 20),
+              value,
+            },
+          ];
+        });
+      if (!fields.length) return [];
+      return [
+        {
+          slot,
+          fields,
+          evidenceQuote: clampText(row.evidenceQuote, 100),
+          summary: clampText(row.summary, 180),
+        },
+      ];
+    });
   return {
     domain: clampText(raw.domain, 80),
     domainLabel: clampText(raw.domainLabel, 40),
     parentDomain: parentDomainRaw || null,
     domainNote: clampText(raw.domainNote, 160),
+    background,
     situation,
     tendencies,
     thinking,

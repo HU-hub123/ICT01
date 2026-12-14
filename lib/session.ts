@@ -175,6 +175,36 @@ function sanitizeSteps(value: unknown): StageStep[] {
     });
 }
 
+function sanitizeResearch(value: unknown): Version["research"] {
+  if (!value || typeof value !== "object") return undefined;
+  const row = record(value);
+  const summary = clampText(row.summary, 900);
+  const sources = list(row.sources)
+    .slice(0, 5)
+    .flatMap((item) => {
+      const ref = record(item);
+      const url = clampText(ref.url, 500);
+      if (!/^https?:\/\//i.test(url)) return [];
+      return [
+        {
+          title: clampText(ref.title, 120) || "来源",
+          url,
+          snippet: clampText(ref.snippet, 300),
+        },
+      ];
+    });
+  if (!summary && !sources.length) return undefined;
+  return {
+    summary,
+    sources,
+    provider: ["deepseek", "anthropic", "openai", "gemini"].includes(
+      String(row.provider),
+    )
+      ? (row.provider as NonNullable<Version["research"]>["provider"])
+      : "deepseek",
+  };
+}
+
 export function sanitizeVersion(value: unknown): Version | null {
   if (!value || typeof value !== "object") return null;
   const row = record(value);
@@ -255,6 +285,7 @@ export function sanitizeVersion(value: unknown): Version | null {
     blocks: ensureCoreBlocks(sanitizeBlocks(row.blocks)),
     branches: sanitizeBranch(row.branches),
     biasDiagnoses: sanitizeBias(row.biasDiagnoses),
+    research: sanitizeResearch(row.research),
     memoriesUsed: list(row.memoriesUsed)
       .slice(0, 10)
       .flatMap((item) => {
