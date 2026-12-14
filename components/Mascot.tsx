@@ -78,6 +78,7 @@ export function Mascot() {
     if (!host) return;
     const intro = window.setTimeout(() => {
       if (cancelled) return;
+      if (window.matchMedia("(max-width: 899px)").matches) return;
       setBubble("我在。");
       setBubbleOpen(true);
       window.setTimeout(() => {
@@ -126,9 +127,13 @@ export function Mascot() {
   }, [busy]);
 
   useEffect(() => {
-    if (!busy || !research) return;
+    if (!research) {
+      setBubbleOpen(false);
+      return;
+    }
+    setBubble(`在查 · ${elapsed} 秒`);
     setBubbleOpen(true);
-  }, [busy, research]);
+  }, [research, elapsed]);
 
   function poke() {
     setBubble(lines[Math.floor(Math.random() * lines.length)]);

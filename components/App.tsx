@@ -128,11 +128,42 @@ export function App() {
         {state.view === "angles" && <AngleLibraryView />}
       </main>
 
+      <MobileNav />
+
       <Toast />
       {state.ui.settingsOpen && <SettingsDialog />}
       {state.ui.reviewSessionId && (
         <ReviewDialog sessionId={state.ui.reviewSessionId} />
       )}
     </div>
+  );
+}
+
+const MOBILE_MARKS: Record<View, string> = {
+  judge: "判",
+  ledger: "账",
+  memory: "记",
+  angles: "模",
+};
+
+function MobileNav() {
+  const { store, state } = useApp();
+  return (
+    <nav className="mobile-nav" aria-label="手机主导航">
+      {NAV.map((item) => (
+        <button
+          key={item.view}
+          type="button"
+          data-mobile-nav={item.view}
+          aria-current={state.view === item.view ? "page" : undefined}
+          onClick={() => store.setView(item.view)}
+        >
+          <span className="mobile-nav-mark" aria-hidden="true">
+            {MOBILE_MARKS[item.view]}
+          </span>
+          <span>{item.label}</span>
+        </button>
+      ))}
+    </nav>
   );
 }

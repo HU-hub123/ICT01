@@ -61,7 +61,7 @@
   --canvas-max: 760px
 }
 
-/* ===== 閰嶈壊锛氶粯璁よ摑鐧?===== */
+/* ===== 闁板秷澹婇敍姘剁帛鐠併倛鎽戦惂?===== */
 :root[data-scheme="huawei"] {
   --brand: #c7000b;
   --brand-dark: #a80009;
@@ -114,7 +114,7 @@
   color-scheme: dark;
 }
 
-/* ===== 鐣岄潰椋庢牸锛氱幇鍦ㄧ殑鑴氭墜鏋?===== */
+/* ===== 閻ｅ矂娼版搴㈢壐閿涙氨骞囬崷銊ф畱閼存碍澧滈弸?===== */
 :root[data-style="paper"] {
   --paper: #f2ecdf;
   --surface: #fbf7ed;
@@ -1684,7 +1684,7 @@ a {
 .rec q {
   font-size: var(--fs-md);
   color: var(--ink);
-  quotes: "「" "」";
+  quotes: "銆? "銆?;
   font-weight: 500;
   line-height: 1.6;
   display: block
@@ -2981,7 +2981,7 @@ body { line-height: 1.7; }
 }
 
 
-/* ===== 配色 / 界面风格 ===== */
+/* ===== 閰嶈壊 / 鐣岄潰椋庢牸 ===== */
 .theme-wrap { position: relative; display: inline-flex; }
 .theme-panel {
   position: absolute;
@@ -3130,5 +3130,233 @@ body { line-height: 1.7; }
     right: 10px;
     left: 10px;
     width: auto;
+  }
+}
+
+/* ===== mobile adaptation ===== */
+.mobile-nav { display: none; }
+.theme-backdrop { display: none; }
+
+@media (max-width: 899px) {
+  :root {
+    --mobile-nav-h: 58px;
+    --topbar-h: 58px;
+  }
+
+  html, body { height: 100%; }
+  .app {
+    height: 100dvh;
+    grid-template-rows:
+      calc(var(--topbar-h) + env(safe-area-inset-top))
+      minmax(0, 1fr)
+      calc(var(--mobile-nav-h) + env(safe-area-inset-bottom));
+  }
+  .topbar {
+    height: calc(var(--topbar-h) + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .topbar-in {
+    height: var(--topbar-h);
+    padding: 0 10px;
+    gap: 8px;
+  }
+  .nav { display: none; }
+  .api-picker { display: none; }
+  .topbar-right { margin-left: auto; gap: 4px; flex: none; }
+  .topbar-right > .btn.primary.sm { display: none; }
+  .topbar-right .icon-btn { width: 44px; height: 44px; font-size: 18px; }
+  .mobile-new { display: inline-flex; align-items: center; justify-content: center; }
+  .brand, .brand-btn {
+    font-size: 17px;
+    padding: 0;
+    flex: 0 0 auto;
+  }
+  .brand .ver-tag { display: none; }
+
+  .stage { min-height: 0; overflow: hidden; }
+  .judge-layout { height: 100%; min-height: 0; }
+  .chat-col, .canvas-col, .thread, .composer, .canvas-in {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .canvas-in { padding-left: 14px; padding-right: 14px; }
+  .page-in { padding: 18px 14px 28px; }
+
+  .mobile-switch {
+    padding: 5px 10px;
+    gap: 4px;
+  }
+  .mobile-switch button {
+    min-height: 42px;
+    padding: 8px;
+    font-size: 14px;
+  }
+
+  .facts,
+  .card-grid,
+  .situation-grid {
+    grid-template-columns: 1fr;
+  }
+  .stats-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .stat { padding: 10px 12px; }
+  .stat b { font-size: 22px; }
+  .page-head,
+  .domain-section-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .cmp-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+  .mobile-nav {
+    z-index: 50;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    min-height: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+  .mobile-nav button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: var(--mobile-nav-h);
+    padding: 5px 2px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .mobile-nav button::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 18px;
+    height: 2px;
+    border-radius: 2px;
+    background: transparent;
+    transform: translateX(-50%);
+  }
+  .mobile-nav button[aria-current="page"] {
+    color: var(--brand-dark);
+  }
+  .mobile-nav button[aria-current="page"]::before { background: var(--brand); }
+  .mobile-nav-mark {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .mobile-nav button[aria-current="page"] .mobile-nav-mark {
+    border-color: var(--brand-line);
+    background: var(--brand-soft);
+    color: var(--brand-dark);
+  }
+
+  .composer { padding: 8px 12px 8px; }
+  .composer-box textarea { font-size: 16px; }
+  .composer-foot { font-size: 11px; }
+  .send { width: 44px; height: 44px; }
+
+  .overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal {
+    width: 100%;
+    max-width: none;
+    max-height: 91dvh;
+    border-radius: 16px 16px 0 0;
+    padding: 16px;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  .modal-title { font-size: 19px; }
+  .modal-head { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+  .modal-foot {
+    position: sticky;
+    bottom: -16px;
+    z-index: 2;
+    background: var(--surface);
+    padding: 10px 0 calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .theme-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 89;
+    border: 0;
+    background: #00000045;
+  }
+  .theme-panel {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: 86dvh;
+    border-radius: 16px 16px 0 0;
+    padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+    z-index: 90;
+  }
+
+  .toast {
+    bottom: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom) + 12px);
+  }
+
+  .mascot {
+    right: 10px;
+    bottom: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom) + 154px);
+    width: 56px;
+    transform: none;
+  }
+  .mascot-stage { width: 56px; height: 56px; }
+  .mascot-bubble {
+    right: 0;
+    bottom: 60px;
+    max-width: 170px;
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  .mascot-time { display: none; }
+  body:has(.composer-box textarea:focus) .mascot {
+    opacity: 0;
+    pointer-events: none;
+  }
+  body.theme-open .mascot,
+  body.theme-open .mobile-nav {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .brand, .brand-btn { font-size: 15px; }
+  .topbar-right .icon-btn { width: 40px; height: 40px; }
+  .mobile-nav button { font-size: 10px; }
+}
+
+
+
+@media (max-width: 899px) {
+  .mascot-bubble {
+    right: 60px;
+    bottom: 0;
+    max-width: 160px;
+    border-radius: 12px 12px 3px 12px;
   }
 }

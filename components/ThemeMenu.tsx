@@ -39,6 +39,12 @@ export function ThemeMenu() {
   }, [appearance, loaded]);
 
   useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.body.classList.toggle("theme-open", open);
+    return () => document.body.classList.remove("theme-open");
+  }, [open]);
+
+  useEffect(() => {
     if (!open) return;
     const close = (event: PointerEvent) => {
       if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
@@ -125,6 +131,14 @@ export function ThemeMenu() {
         </svg>
       </button>
 
+      {open ? (
+        <button
+          type="button"
+          className="theme-backdrop"
+          aria-label="关闭外观面板"
+          onClick={() => setOpen(false)}
+        />
+      ) : null}
       {open ? (
         <div className="theme-panel" role="dialog" aria-label="配色和界面风格">
           <div className="theme-head">
