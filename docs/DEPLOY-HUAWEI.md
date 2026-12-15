@@ -106,6 +106,8 @@ docker compose down            # 停止
 
 `auto-deploy` 是“自然语言 → 单台 ECS Web 应用”的部署 Skill，支持 Node.js / Dockerfile 等项目。参考教程：
 
+> **本次交付实跑（2026-12-15）**：在 cn-north-4 使用 auto-deploy Skill 创建 ECS `s6.large.2`（2 vCPU / 4 GiB，40 GB SSD，200 Mbps EIP、Ubuntu 22.04），以 Docker Compose（Node 22 容器，端口 3000）部署本仓库，在线地址 <http://120.46.86.251:3000/>，`/api/health` 健康检查通过。RDS/Redis 复用既有实例，通过 VPC 对等连接接入；实跑记录见 `04-方案图表与报告截图/auto-deploy-skill-run.md`。
+
 - <https://gitcode.com/weixin_43883336/auto-deploy/blob/main/auto-deploy-case-study.md>
 - Skill 仓库：<https://gitcode.com/weixin_43883336/auto-deploy>
 

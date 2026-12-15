@@ -12,10 +12,10 @@ npm run build:share
 
 ```text
 dist-share/认知脚手架-分享版.html   # 发这个
-dist-share/index.html               # 同一个文件，方便放静态托管
+dist-share/认知脚手架-分享版.html     # 同一个文件，方便放静态托管
 ```
 
-文件大约 500 KB，React、样式、逻辑、提示词都内联在里面。
+文件大约 1 MB，React、样式、逻辑、提示词都内联在里面。
 
 ## 对方怎么用
 
