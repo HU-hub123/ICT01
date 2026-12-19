@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>认知脚手架 · Demo</title>
+<style>
+  :root { --bg:#f4f7fe; --card:#fff; --ink:#0f172a; --muted:#667085; --line:#e4eaf4; --accent:#2563eb; --soft:#eef4ff; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { min-height:100vh; display:grid; place-items:center; padding:24px; background:radial-gradient(1200px 600px at 20% 0%,#e9f0ff 0,transparent 60%),var(--bg); color:var(--ink); font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; }
+  main { width:min(680px,100%); background:var(--card); border:1px solid var(--line); border-radius:20px; box-shadow:0 18px 50px rgba(15,23,42,.08); padding:38px 36px 30px; }
+  .eyebrow { color:var(--accent); font-size:12px; font-weight:700; letter-spacing:.12em; }
+  h1 { margin:8px 0 10px; font-size:34px; letter-spacing:.01em; }
+  p { color:var(--muted); line-height:1.8; font-size:14px; }
+  .actions { display:flex; flex-wrap:wrap; gap:10px; margin:22px 0 18px; }
+  a.btn { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 20px; border-radius:12px; text-decoration:none; font-weight:700; font-size:14px; border:1px solid var(--line); color:var(--ink); background:#fff; }
+  a.btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; box-shadow:0 8px 20px rgba(37,99,235,.22); }
+  .note { background:var(--soft); border:1px solid #dbe7ff; border-radius:12px; padding:12px 14px; margin-top:16px; color:#394963; font-size:13px; line-height:1.75; }
+  footer { margin-top:22px; padding-top:15px; border-top:1px solid var(--line); color:#7b8698; font-size:12px; line-height:1.7; }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">第十一届华为 ICT 大赛 · 中国创新赛 · 赛题 1</div>
+  <h1>认知脚手架</h1>
+  <p>先把可能的 B 放到桌上，再判断它值不值得进入选择。不是替你拍板，也不是替你说出“没说出口的答案”。</p>
+  <div class="actions">
+    <a class="btn primary" href="./demo.html">打开 Demo（无需 Key）</a>
+    <a class="btn" href="./share.html">打开完整分享版（需自备 Key）</a>
+  </div>
+  <div class="note">
+    <b>Demo</b>：离线交互演示，用于快速看界面、流程和判断结构，不调用真实模型。
+    <br />
+    <b>完整分享版</b>：与当前服务端版本同步的单文件应用；需要填入自己的模型 API Key，数据和 Key 只留在这台设备。
+  </div>
+  <footer>
+    认知脚手架 v1.0 · 本地优先 · 可导出/导入备份 · 不保存 API Key 到云端<br />
+    GitHub Pages 仅提供静态 Demo 与分享版，不代替华为云在线服务。
+  </footer>
+</main>
+</body>
+</html>

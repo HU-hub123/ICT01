@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>认知脚手架 · Demo</title>
+<style>
+  :root{
+    --bg:#F4F7FE; --surface:#FFFFFF; --ink:#0F172A; --muted:#667085; --line:#E4EAF4;
+    --accent:#2563EB; --accent-2:#1D4ED8; --soft:#EEF4FF; --soft-2:#F7FAFF;
+    --ok:#16A34A; --warn:#D97706; --danger:#DC2626; --chrome:#E9EFF9;
+    --shadow:0 12px 32px rgba(15,23,42,.06); --radius:16px;
+  }
+  html[data-theme="red"]{
+    --bg:#FFF8F8; --surface:#FFFFFF; --ink:#1F1416; --muted:#7A6A6C; --line:#F0DEDE;
+    --accent:#C8102E; --accent-2:#A80D26; --soft:#FDECEC; --soft-2:#FFF5F5; --chrome:#F8E8E8;
+  }
+  html[data-theme="ink"]{
+    --bg:#0B0E14; --surface:#121722; --ink:#E8EAF0; --muted:#8C94A5; --line:#232A38;
+    --accent:#C7A35A; --accent-2:#B8914A; --soft:#1A2130; --soft-2:#151B27; --chrome:#0E1219;
+    --shadow:0 12px 32px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;font-size:13.5px;line-height:1.6;overflow:hidden}
+  html[data-style="paper"] body{font-family:Georgia,"Songti SC","SimSun",serif;background:#FAF6EC}
+  html[data-style="paper"]{--bg:#FAF6EC}
+  button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+  ul{list-style:none}
+  .wrap{max-width:1920px;height:100vh;margin:0 auto;padding:14px 18px;box-sizing:border-box}
+  /* ========== 实机 ========== */
+  .device{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;min-width:0;height:100%}
+  .chrome{height:32px;background:var(--chrome);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 12px;flex:none}
+  .chrome i{width:9px;height:9px;border-radius:50%;background:#C9D2E3;display:block}
+  html[data-theme="ink"] .chrome i{background:#2E3748}
+  .urlbar{flex:1;max-width:560px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;height:22px;font-size:11px;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:5px}
+  .urlbar b{color:var(--warn);font-weight:400}
+  .appbar{height:50px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 14px;flex:none}
+  .brand{font-weight:800;font-size:18px;letter-spacing:.3px;white-space:nowrap}
+  .ver{font-size:10px;font-weight:700;color:var(--accent);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-left:5px;vertical-align:2px}
+  .tabs{display:flex;gap:2px;margin-left:8px}
+  .tabs button{font-size:13.5px;color:var(--muted);padding:6px 12px;border-radius:999px}
+  .tabs button.on{background:var(--soft);color:var(--accent-2);font-weight:700}
+  .abar-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .modelpill{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:var(--surface);display:flex;align-items:center;gap:6px}
+  .modelpill i{width:7px;height:7px;border-radius:50%;background:var(--ok);display:block}
+  .btn-new{font-size:12.5px;background:var(--accent);color:#fff;border-radius:999px;padding:6px 14px;font-weight:600}
+  .iconbtn{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--muted);background:var(--surface)}
+  .appbody{flex:1;min-height:0;position:relative}
+  .page{position:absolute;inset:0;display:none;overflow:auto}
+  .page.on{display:block}
+  /* 判断页 */
+  #page-judge.on{display:flex}
+  .chat{width:40%;min-width:330px;max-width:470px;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;flex:none}
+  .chat-flow{flex:1;overflow:auto;padding:16px 14px 8px;display:flex;flex-direction:column;gap:9px}
+  .bubble{max-width:90%;padding:10px 13px;border-radius:14px;font-size:13.5px;line-height:1.65;word-break:break-word}
+  .bubble.user{background:var(--accent);color:#fff;border-bottom-right-radius:4px;align-self:flex-end}
+  .bubble.bot{background:var(--soft);color:var(--ink);border-bottom-left-radius:4px;align-self:flex-start}
+  .bubble.error{background:#FEF2F2;color:#B91C1C;border-bottom-left-radius:4px;align-self:flex-start;border:1px solid #FECACA}
+  .meta-row{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:8px;padding:0 2px}
+  .meta-row button{color:var(--accent);font-size:11.5px}
+  .meta-row.center{justify-content:center;color:var(--muted)}
+  .thinking{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);padding:2px}
+  .spin{width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 14px 0}
+  .chip{font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--surface)}
+  .chip:hover{color:var(--accent);border-color:var(--accent)}
+  .composer{display:flex;align-items:flex-end;gap:8px;padding:9px 12px 12px;flex:none}
+  .composer textarea{flex:1;border:1px solid var(--line);border-radius:14px;padding:9px 11px;font-size:13px;font-family:inherit;background:var(--surface);color:var(--ink);resize:none;outline:none;min-height:38px;max-height:90px;line-height:1.5}
+  .composer textarea:focus{border-color:var(--accent)}
+  .composer button{width:38px;height:38px;border-radius:50%;background:var(--accent);color:#fff;font-size:18px;font-weight:700;flex:none;display:flex;align-items:center;justify-content:center}
+  .composer button:disabled{opacity:.4;cursor:default}
+  .verdict{flex:1;overflow:auto;padding:16px 26px 28px;min-width:0}
+  .empty{padding:10px 4px 16px}
+  .empty .kicker{color:var(--accent);font-size:12px;font-weight:700;letter-spacing:.08em}
+  .empty h2{font-size:30px;margin:14px 0 12px;line-height:1.3;font-weight:800}
+  .empty p{color:var(--muted);font-size:14px;max-width:440px}
+  .v-top{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+  .vp{font-weight:700;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--surface)}
+  .v-top .saved{color:var(--muted)}
+  .v-top .redo{margin-left:auto;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:12px;color:var(--muted);background:var(--surface)}
+  .qline{font-size:12.5px;color:var(--muted);margin:14px 0 6px;line-height:1.6}
+  .headline{font-size:25px;line-height:1.45;font-weight:800;margin:6px 0 16px;letter-spacing:.2px}
+  .pin{display:inline-flex;width:18px;height:18px;border-radius:50%;background:var(--accent);color:#fff;font-size:11px;font-weight:700;align-items:center;justify-content:center;vertical-align:2px;margin-right:5px;flex:none}
+  .sec{display:flex;align-items:baseline;gap:10px;font-size:16px;font-weight:800;margin:18px 0 8px}
+  .sec span{font-size:11.5px;color:var(--muted);font-weight:400}
+  .syscard{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+  .sys-h{color:var(--accent-2);font-size:13px;font-weight:800;margin-bottom:4px}
+  .syscard li,.lcard li{font-size:12px;line-height:1.75;color:var(--ink)}
+  .syscard li::before,.lcard li::before{content:"· ";color:var(--accent)}
+  .twocol{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .lcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
+  .lc-h{font-size:12.5px;font-weight:800;margin-bottom:3px;color:var(--muted)}
+  .lcard.g li::before{content:"· ";color:var(--ok)}
+  .trap{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--surface)}
+  .trap-h{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+  .trap-h b{font-size:15px}
+  .conf{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px}
+  .trap p{font-size:12.5px;color:var(--muted);margin-bottom:8px}
+  .ev{font-size:12px;color:var(--ink);padding:6px 8px;background:var(--soft-2);border-radius:8px;margin:5px 0;line-height:1.65}
+  .evt{display:inline-block;font-size:10.5px;color:var(--accent-2);background:var(--soft);border-radius:6px;padding:0 6px;margin-right:6px;font-weight:700}
+  .ask{font-size:12px;color:var(--accent-2);border-left:3px solid var(--accent);padding:5px 10px;background:var(--soft);border-radius:0 8px 8px 0;margin-top:7px}
+  .next{display:flex;flex-direction:column;gap:7px}
+  .next-row{display:flex;gap:10px;align-items:baseline;font-size:12.5px}
+  .next-row .tag{flex:none;width:62px;color:var(--muted);font-size:11.5px}
+  .next-row .val{font-weight:600}
+  .search{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);margin:8px 0 12px}
+  .search-h{font-size:12.5px;font-weight:800;margin-bottom:3px}
+  .search-h span{font-weight:400;color:var(--muted);font-size:11px;margin-left:6px}
+  .search p{font-size:12px;color:var(--muted);line-height:1.7}
+  .src{margin-top:6px}
+  .src-row{font-size:11.5px;padding:3px 0;border-top:1px dashed var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center}
+  .src-row b{font-weight:600;color:var(--ink)}
+  .src-row button{color:var(--accent);font-size:11px}
+  .src-sum{display:none;font-size:11px;color:var(--muted);padding:2px 0 5px}
+  .src-sum.open{display:block}
+  /* 其他页面 */
+  .page-inner{padding:22px 26px;max-width:1080px;margin:0 auto;width:100%}
+  .page-inner h1{font-size:26px;font-weight:800;margin-bottom:4px}
+  .page-inner .sub{font-size:12.5px;color:var(--muted);margin-bottom:16px}
+  .lg-top{display:flex;justify-content:flex-end;margin-bottom:8px}
+  .stats3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .stat{border:1px solid var(--line);border-radius:12px;padding:11px 13px;background:var(--surface)}
+  .stat span{font-size:11.5px;color:var(--muted)}
+  .stat b{display:block;font-size:26px;margin-top:4px}
+  .subtabs{display:flex;gap:4px;margin:14px 0 8px}
+  .subtabs button{font-size:12.5px;padding:5px 12px;border-radius:999px;color:var(--muted);border:1px solid var(--line)}
+  .subtabs button.on{color:var(--accent-2);background:var(--soft);font-weight:700;border-color:var(--soft)}
+  .rec{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface);display:flex;gap:12px;align-items:flex-start}
+  .rec .grow{flex:1;min-width:0}
+  .rec .q{font-size:14px;font-weight:700;margin-bottom:2px}
+  .rec .sum{font-size:12.5px;color:var(--muted)}
+  .rec .meta{font-size:11px;color:var(--muted);margin-top:6px}
+  .rec .meta .st{color:var(--accent-2)}
+  .rec .meta .st.done{color:var(--ok)}
+  .rec-btns{display:flex;flex-direction:column;gap:6px;flex:none}
+  .btn{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:var(--surface);color:var(--ink)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.danger{color:var(--danger);border-color:#FECACA}
+  /* 记忆 */
+  .mem-card{border:1px solid var(--line);border-radius:14px;padding:13px 15px;background:var(--surface);margin-bottom:14px}
+  .mem-card h3{font-size:14px;font-weight:800;display:flex;align-items:baseline;gap:8px}
+  .mem-card h3 span{font-size:11.5px;font-weight:400;color:var(--muted)}
+  .mem-card .note{font-size:12px;color:var(--muted);margin:6px 0 10px}
+  .bgcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--soft-2);display:inline-flex;align-items:center;gap:10px;font-size:13px;max-width:100%}
+  .bgcard .tag{font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px}
+  .bgcard button{color:var(--danger);font-size:11px;margin-left:6px}
+  .mem-sec{font-size:14px;font-weight:800;margin-bottom:3px}
+  .mem-sub{font-size:12px;color:var(--muted);margin-bottom:8px}
+  .dom{border:1px solid var(--line);border-radius:14px;padding:13px 15px;background:var(--surface)}
+  .dom-h{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800}
+  .pill2{font-size:10.5px;color:var(--muted);background:var(--soft);border-radius:999px;padding:1px 8px;font-weight:400}
+  .dom-h button{margin-left:auto;color:var(--danger);font-size:11px}
+  .dom-meta{font-size:11.5px;color:var(--muted);margin:3px 0 7px}
+  .dom p{font-size:12.5px;color:var(--ink)}
+  .tend{margin-top:9px;padding-top:9px;border-top:1px dashed var(--line)}
+  .tend .th{font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:8px}
+  .evi{font-size:11.5px;color:var(--muted);margin-top:4px}
+  .bar{height:5px;border-radius:4px;background:var(--line);margin-top:6px;overflow:hidden;max-width:320px}
+  .bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+  .mem-foot{font-size:11.5px;color:var(--muted);margin-top:12px}
+  /* 模型库 */
+  .hot{border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center;background:var(--surface);margin-bottom:10px}
+  .hot b{color:var(--warning,#D97706);font-weight:700;background:var(--soft);border-radius:999px;padding:1px 8px}
+  .search2{width:100%;border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:12.5px;background:var(--surface);color:var(--ink);margin-bottom:10px;outline:none;font-family:inherit}
+  .fchips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .fchips button{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--muted);background:var(--surface)}
+  .fchips button.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+  .mgroup h3{font-size:14px;font-weight:800}
+  .mgroup .gm{font-size:11.5px;color:var(--muted);margin-bottom:8px}
+  .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:16px}
+  .mcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
+  .mcard b{font-size:13px}
+  .mcard em{font-style:normal;font-size:10.5px;color:var(--muted);margin-left:4px}
+  .mcard p{font-size:12px;color:var(--muted);margin:2px 0}
+  .mcard .mt{font-size:11px;color:var(--muted);margin-top:5px}
+  /* 模态 / 抽屉 */
+  .overlay{position:fixed;inset:0;background:rgba(15,23,42,.36);display:none;align-items:center;justify-content:center;z-index:70;padding:20px}
+  .overlay.open{display:flex}
+  .modal{background:var(--surface);border:1px solid var(--line);border-radius:18px;width:100%;max-width:600px;max-height:88vh;overflow:auto;padding:20px 22px;box-shadow:0 24px 70px rgba(15,23,42,.25)}
+  .mh{display:flex;align-items:center;margin-bottom:6px}
+  .mh h2{font-size:20px;font-weight:800}
+  .mh button{margin-left:auto;color:var(--muted);font-size:16px;border:1px solid var(--line);border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center}
+  .modal .msub{font-size:12px;color:var(--muted);margin-bottom:12px}
+  .api-row{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;background:var(--surface);margin-bottom:8px}
+  .api-row .grow{flex:1;min-width:0}
+  .api-row b{font-size:13.5px}
+  .api-row .dpi{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .api-row .acts{display:flex;gap:8px;font-size:11px;color:var(--muted);flex:none;align-items:center}
+  .api-row .acts button{font-size:11px;color:var(--muted)}
+  .api-row .acts button.del{color:var(--danger)}
+  .close{margin-top:14px}
+  .data-h{font-size:14px;font-weight:800;margin:14px 0 4px}
+  .data-note{font-size:11.5px;color:var(--muted);margin-bottom:8px}
+  .data-btns{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+  .data-btns label{display:flex;align-items:center;gap:4px;margin:0;font-size:11.5px;color:var(--muted)}
+  .data-btns input[type=checkbox]{margin:0}
+  .about{margin-top:14px;padding-top:10px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+  .addform{border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin:8px 0;background:var(--soft-2)}
+  .addform label{font-size:11.5px;color:var(--muted);display:block;margin-bottom:4px}
+  .addform input{width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;font-family:inherit;background:var(--surface);color:var(--ink);outline:none}
+  .detect{font-size:11.5px;color:var(--muted);margin:7px 0;min-height:18px}
+  .detect b{color:var(--ok)}
+  .addform .row{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:11.5px}
+  .msg{font-size:11.5px;color:var(--ok)}
+  .hypo{border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin-bottom:8px;background:var(--surface)}
+  .hypo p{font-size:12.5px;margin-bottom:6px}
+  .seg{display:flex;gap:6px}
+  .seg button{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:4px 11px;color:var(--muted);background:var(--surface)}
+  .seg button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .fld{font-size:11.5px;color:var(--muted);display:block;margin:10px 0 4px}
+  .modal textarea,.modal input[type=text]{width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;font-family:inherit;background:var(--surface);color:var(--ink);outline:none}
+  .mfoot{display:flex;gap:8px;align-items:center;margin-top:12px}
+  /* 外观弹层 */
+  .popover{position:fixed;right:24px;top:62px;width:320px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 60px rgba(15,23,42,.2);z-index:65;padding:13px 14px;display:none}
+  .popover.open{display:block}
+  .pop-h{font-size:12px;font-weight:800;margin:2px 0 8px;display:flex;align-items:baseline}
+  .pop-h small{font-weight:400;color:var(--muted);margin-left:auto;font-size:11px}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+  .opts.two{grid-template-columns:1fr 1fr}
+  .opt{border:1px solid var(--line);border-radius:12px;padding:8px 9px;text-align:left;display:flex;align-items:center;gap:8px;font-size:12px;background:var(--surface)}
+  .opt.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  .opt i.sw{width:18px;height:18px;border-radius:50%;display:block;flex:none;border:1px solid rgba(0,0,0,.08)}
+  .sw-blue{background:linear-gradient(135deg,#2563EB 50%,#fff 50%)}
+  .sw-red{background:linear-gradient(135deg,#C8102E 50%,#fff 50%)}
+  .sw-ink{background:linear-gradient(135deg,#C7A35A 50%,#111 50%)}
+  .sw-custom{background:conic-gradient(#2563EB,#DC2626,#D97706,#16A34A,#2563EB)}
+  .opt b{font-size:12px;display:block}
+  .opt small{font-size:10.5px;color:var(--muted);display:block}
+  .pop-note{font-size:10.5px;color:var(--muted);line-height:1.5;margin-top:2px;border-top:1px solid var(--line);padding-top:8px}
+  /* 右侧关键帧 */
+  .explain{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0}
+  .ex-head{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);padding:2px 2px 0}
+  .ex-head b{font-size:13px;color:var(--ink)}
+  .ex-head button{margin-left:auto;border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:11.5px;color:var(--muted);background:var(--surface)}
+  .kf-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:16px 17px;display:flex;flex-direction:column;gap:7px;min-height:0}
+  .kf-meta{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);letter-spacing:.06em}
+  .tone{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700}
+  .tone i{width:7px;height:7px;border-radius:50%;display:block}
+  .t-success{background:#EAF7EF;color:#15803D}.t-success i{background:#16A34A}
+  .t-warn{background:#FFF4E5;color:#B45309}.t-warn i{background:#F59E0B}
+  .t-danger{background:#FEF2F2;color:#B91C1C}.t-danger i{background:#DC2626}
+  .t-info{background:var(--soft);color:var(--accent-2)}.t-info i{background:var(--accent)}
+  .kf-title{font-size:22px;line-height:1.4;font-weight:800;margin-top:2px}
+  .kf-desc{font-size:13px;color:var(--muted);line-height:1.7}
+  .kf-pts{margin-top:2px}
+  .kf-pts li{font-size:12.5px;line-height:1.7;padding-left:13px;position:relative}
+  .kf-pts li::before{content:"";position:absolute;left:0;top:8px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+  .kf-pins{font-size:11.5px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px;line-height:1.7}
+  .kf-pins b{color:var(--accent-2)}
+  .rail{display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0;padding-right:2px}
+  .rail-item{display:flex;gap:9px;align-items:flex-start;text-align:left;border:1px solid var(--line);border-radius:11px;padding:7px 10px;background:var(--surface)}
+  .rail-item .rn{font-size:11px;font-weight:800;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:0 5px;flex:none;margin-top:1px}
+  .rail-item b{font-size:12px;display:block;font-weight:700}
+  .rail-item small{font-size:10.5px;color:var(--muted);display:block;line-height:1.4}
+  .rail-item.on{border-color:var(--accent);background:var(--soft-2)}
+  .rail-item.on .rn{color:#fff;background:var(--accent);border-color:var(--accent)}
+  .ex-foot{font-size:10.5px;color:var(--muted);padding:0 2px;line-height:1.5}
+
+  /* 演示控制条 + 中央浮窗解释 */
+  .demobar{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:60;display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 8px 6px 14px;font-size:12px;color:var(--muted);box-shadow:var(--shadow)}
+  .demobar b{color:var(--accent-2)}
+  .demobar button{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--ink);background:var(--surface)}
+  .demobar button:first-of-type{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .kf-float{position:fixed;inset:0;z-index:78;display:none;align-items:center;justify-content:center;padding:28px;background:rgba(15,23,42,.42);backdrop-filter:blur(10px)}
+  .kf-float.open{display:flex}
+  .kf-win{width:min(1060px,92vw);max-height:86vh;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:24px;box-shadow:0 30px 90px rgba(0,0,0,.35);padding:32px 38px 24px}
+  .kf-win .kf-meta{font-size:13px}
+  .kf-win .kf-title{font-size:40px;line-height:1.3;margin-top:8px}
+  .kf-win .kf-desc{font-size:18px;line-height:1.7;margin-top:6px;color:var(--muted)}
+  .kf-win .kf-pts{margin-top:10px}
+  .kf-win .kf-pts li{font-size:16.5px;line-height:1.8;padding-left:16px}
+  .kf-win .kf-pts li::before{top:12px;width:6px;height:6px}
+  .kf-win .kf-pins{font-size:15px;margin-top:12px;padding-top:12px}
+  .kf-dots{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  .kf-dots button{font-size:12px;font-weight:700;border:1px solid var(--line);border-radius:10px;padding:5px 12px 6px;background:var(--surface);color:var(--muted);text-align:left;line-height:1.25}
+  .kf-dots button small{display:block;font-weight:400;font-size:10.5px}
+  .kf-dots button.on{background:var(--soft);border-color:var(--accent);color:var(--accent-2)}
+  .kf-close{display:flex;justify-content:flex-end;margin-top:10px}
+  .kf-close button{font-size:13px;background:var(--accent);color:#fff;border-radius:999px;padding:8px 20px}
+  body.video .demobar{display:none}
+  .titlecard .start-btn{display:none;font-size:20px;font-weight:700;color:#fff;background:#2563EB;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:12px 34px;margin-top:26px;letter-spacing:.06em}
+  body:not(.video) .titlecard.on .start-btn{display:inline-block}
+  body.video .titlecard .start-btn{display:none !important}
+  .titlecard .ict-tag{font-size:20px;color:#C7D2FE;letter-spacing:.1em;border:1px solid rgba(199,210,254,.35);border-radius:999px;padding:6px 18px;margin-bottom:8px}
+  .titlecard .team-line{font-size:18px;color:#93A4C7}
+  .titlecard .end-ict{font-size:22px;color:#C7D2FE}
+  .titlecard .end-team{font-size:18px;color:#93A4C7;margin-bottom:10px}
+  .titlecard .end-note{font-size:14px;color:#93A4C7;margin-top:8px}
+  /* 视频图层 */
+  .caption{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);max-width:1500px;background:rgba(15,23,42,.9);color:#fff;border-radius:12px;padding:10px 22px;font-size:20px;line-height:1.4;text-align:center;z-index:90;display:none;white-space:normal}
+  body.video .caption{display:block;bottom:8px}
+  body.video .wrap{height:calc(100vh - 58px)}
+  body.video .ex-foot{display:none}
+  #cursor{position:fixed;left:-100px;top:-100px;width:20px;height:20px;border:2px solid var(--accent);border-radius:50%;background:rgba(37,99,235,.14);pointer-events:none;z-index:95;transform:translate(-50%,-50%);display:none;transition:left .05s linear,top .05s linear, transform .08s}
+  body.video #cursor{display:block}
+  #cursor.down{transform:translate(-50%,-50%) scale(.8);background:rgba(37,99,235,.35)}
+  .titlecard{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(1200px 600px at 50% 30%,#1E3A8A 0%,#0F172A 65%);color:#fff;opacity:0;pointer-events:none;transition:opacity .35s}
+  .titlecard.on{opacity:1;pointer-events:auto}
+  .titlecard h1{font-size:64px;letter-spacing:2px}
+  .titlecard p{font-size:24px;color:#C7D2FE}
+  .titlecard .meta{font-size:18px;color:#93A4C7;margin-top:14px;letter-spacing:.1em}
+  .titlecard .end{font-size:20px;color:#C7D2FE;line-height:1.9;text-align:center}
+  .whale{position:fixed;right:22px;bottom:18px;width:74px;height:74px;z-index:40;opacity:.95;pointer-events:none}
+  body.video .whale{display:none}
+  @media (max-width:1500px){ .headline{font-size:22px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="device" id="device">
+    <div class="chrome"><i></i><i></i><i></i><div class="urlbar"><b>Demo</b> 离线演示</div></div>
+    <div class="appbar">
+      <div class="brand">认知脚手架<span class="ver">v1.0</span></div>
+      <div class="tabs">
+        <button data-tab="judge" class="on">判断</button>
+        <button data-tab="ledger">账本</button>
+        <button data-tab="memory">记忆</button>
+        <button data-tab="models">思维模型</button>
+      </div>
+      <div class="abar-right">
+        <span class="modelpill"><i></i>DeepSeek ▾</span>
+        <button class="btn-new" id="btnNew">新判断</button>
+        <button class="iconbtn" id="btnPalette" title="外观">◐</button>
+        <button class="iconbtn" id="btnSettings" title="设置">⚙</button>
+      </div>
+    </div>
+    <div class="appbody">
+      <div class="page on" id="page-judge">
+        <div class="chat">
+          <div class="chat-flow" id="chatFlow"></div>
+          <div class="chips" id="chips"></div>
+          <div class="composer">
+            <textarea id="composer" rows="1" placeholder="接着说，或者追问"></textarea>
+            <button id="sendBtn" disabled>↑</button>
+          </div>
+        </div>
+        <div class="verdict" id="verdict"></div>
+      </div>
+      <div class="page" id="page-ledger"></div>
+      <div class="page" id="page-memory"></div>
+      <div class="page" id="page-models"></div>
+    </div>
+  </section>
+</div>
+
+<div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
+<div class="popover" id="popover"></div>
+<div class="demobar" id="demobar"><span>演示控制 · 关键帧 <b id="kfNow">01</b> / 06</span><button id="btnExplain">看解释</button><button id="btnReplay">↺ 重播</button></div>
+<div class="kf-float" id="kfFloat" onclick="if(event.target===this)closeExplain()"><div class="kf-win" id="kfWin"></div></div>
+<div class="caption" id="caption"></div>
+<div id="cursor"></div>
+<div class="titlecard" id="titleCard">
+  <div class="ict-tag">第十一届华为 ICT 大赛 · 中国创新赛</div>
+  <div class="team-line">西南科技大学 · 队伍：取不到名字只能这样取了</div>
+  <h1>认知脚手架 · 交互演示</h1>
+  <p>把判断摊开成可检查、可回放、可复盘的结构</p>
+  <div class="meta">真实交互 · 关键帧浮窗解释</div>
+  <button class="start-btn" id="startBtn">进入演示 →</button>
+  <div class="end" id="endContent" style="display:none">
+    <div class="end-ict">第十一届华为 ICT 大赛 · 中国创新赛</div>
+    <div class="end-team">西南科技大学 · 取不到名字只能这样取了</div>
+    <div>Demo · 离线交互演示（不调用模型）</div>
+    <div>开源仓库：github.com/HU-hub123/ICT01</div>
+    <div class="end-note">认知脚手架 v1.0 · 交互实现 v0.10</div>
+  </div>
+</div>
+
+<svg class="whale" viewBox="0 0 120 120" aria-hidden="true">
+  <path d="M22 62c0-22 20-38 46-38 20 0 34 10 42 24l10-8-2 18c4 18-8 42-46 42-30 0-50-14-50-38z" fill="#7C9BFF"/>
+  <path d="M30 72c8 18 32 24 52 20-6 8-20 12-36 10-10-2-16-12-16-30z" fill="#5F82FF"/>
+  <circle cx="82" cy="52" r="3.4" fill="#0F172A"/>
+  <path d="M44 88c6 8 16 12 28 12" stroke="#5F82FF" stroke-width="4" fill="none" stroke-linecap="round"/>
+</svg>
+
+<script>
+/* ============ 状态 ============ */
+const Q = "12.31 放四天假，1.11 考 C 语言，1.15 考高数，元旦要不要回家？";
+const SUPP = "我更想先留在学校复习，不太想来回折腾";
+const S = { page:"judge", v:0, kf:0, reviewed:false, profileAdded:false, modal:null, palette:false, busy:false, thinkText:"" };
+const KFS = [
+  { tone:"success", short:"绿色 · 给出判断", title:"先别急着回，先把时间线算清楚",
+    desc:"输入一个问题，它不先给结论，而是先把系统能算的日期算好、把已知和待补分开。",
+    pts:["日期由代码算好：假期 4 天、1.4 返程、两段间隔","待补只列会改结论的信息","判断落在最后，不在第一句"],
+    pins:"① 系统已算好　② 已知 / 待补　③ 判断一句话", replay:"v1" },
+  { tone:"info", short:"蓝色 · 自动更新", title:"补一句新情况，它自动长出新版本",
+    desc:"不用点按钮；判断器认为新信息会改结论，就自动生成第 2 版，并按需联网核实现实信息。",
+    pts:["第 1 版 → 第 2 版，旧版仍可查看","需要现实信息时联网：最多 3 条来源，摘要折叠","只有明确说“最后选了”才收尾"],
+    pins:"① 自动更新提示　② 联网来源　③ 第 2 版标记", replay:"v2" },
+  { tone:"info", short:"蓝色 · 记忆在修正", title:"它会记住你在哪类问题上怎么选",
+    desc:"长期背景和领域倾向分开存；倾向带原话证据、置信度和趋势，旧证据会随时间变轻。",
+    pts:["只显示你真正提到过的背景字段","倾向从“观察中”到“已形成”至少 2 条证据","反向的新选择会把倾向拉回来"],
+    pins:"① 当前处境　② 领域倾向　③ 证据与置信度", replay:"memory" },
+  { tone:"warning", short:"黄色 · 需要你确认", title:"复盘不用写作文，点三下就行",
+    desc:"系统从当前版本抽出关键假设，你只点成立 / 不成立 / 还没验证，再填一句教训。",
+    pts:["账本自动存档：判断 / 已复盘 / 待验证假设","每条假设都能点选，状态即时变化","不统计抽象的“推翻率”"],
+    pins:"① 待验证假设　② 三个按钮　③ 复盘完成", replay:"review" },
+  { tone:"success", short:"绿色 · 接入模型", title:"用自己的模型：粘贴 Key 就认出来",
+    desc:"多套接口可保存、可命名、可切换；Key 只留在本机浏览器，服务端只转发一次。",
+    pts:["粘贴 sk- 自动识别 DeepSeek 等接口","拉模型列表、测试连接、切当前","没填 Key 也不丢问题，恢复后继续生成"],
+    pins:"① 接口配置　② Key 只在本机　③ 备份导出", replay:"settings" },
+  { tone:"info", short:"蓝色 · 外观与分享", title:"换一套皮肤，也可以把整页带走",
+    desc:"配色和风格分开选；分享版是一个约 1 MB 的 HTML，双击就能打开。",
+    pts:["蓝白 / 华为白红 / 墨金 × 脚手架 / 纸面","主题只存在本机，不写进判断与记忆","单文件分享版：浏览器直连模型，数据只存本机"],
+    pins:"① 外观面板　② 配色 / 风格　③ 分享版", replay:"appearance" }
+];
+
+/* ============ 消息与判断 ============ */
+let chat = []; // {role:'user'|'bot'|'error', text}
+function setChat(list){ chat = list; renderChat(); }
+
+const VERDICT_V1 = `
+  <div class="v-top"><span class="vp">第 1 版 <i style="font-style:normal;color:var(--muted)">▾</i></span><span class="saved">已存档</span><button class="redo" onclick="redo()">再推一次</button></div>
+  <div class="qline">${Q}</div>
+  <h1 class="headline"><span class="pin">3</span>四天假期离考试还有一周多，回家不是不能，关键看路上耗多久、在家能不能真学进去。</h1>
+  <div class="sec">已知与待补</div>
+  <div class="syscard"><div class="sys-h"><span class="pin">1</span>系统已算好 · 4</div>
+    <ul><li>关键日期：12月31日（周四）、1月11日（周一）、1月15日（周五）</li>
+      <li>假期：12月31日–1月3日，共 4 天；1月4日 返程/返岗</li>
+      <li>12月31日 → 1月11日：11 天</li>
+      <li>1月15日之后进入开放区间（寒假）</li></ul></div>
+  <div class="twocol">
+    <div class="lcard g"><div class="lc-h"><span class="pin">2</span>已知 · 4</div>
+      <ul><li>12.31 开始放四天假</li><li>1.11 考 C 语言</li><li>1.15 考高数</li><li>家在简阳、学校在绵阳</li></ul></div>
+    <div class="lcard"><div class="lc-h">待补 · 5</div>
+      <ul><li>回家单程要多久、路上花多少时间</li><li>回家后能不能安静复习，有没有人打扰</li><li>两门课现在复习到哪一步，还剩多少没看</li><li>这次回家有没有必须到场的事</li><li>来回车票钱和请假成本，自己能不能接受</li></ul></div>
+  </div>
+  <div class="sec">你可能的思维陷阱 <span>不是诊断，是一面镜子</span></div>
+  <div class="trap"><div class="trap-h"><b>锚定效应</b><span class="conf">置信度 40%</span></div>
+    <p>第一个出现的数字，会悄悄把你后面的判断拽过去。</p>
+    <div class="ev"><span class="evt">这次的话</span>${Q}</div>
+    <div class="ev"><span class="evt">常见表现</span>接触过价格、估值、预算、时间预期等具体数字之后再做判断时。</div>
+    <div class="ask">停一下：如果反过来也成立，你会先改哪一步？</div></div>
+  <div class="sec">下一步</div>
+  <div class="next"><div class="next-row"><span class="tag">先做</span><span class="val">先算一趟往返的实际耗时，再决定回不回。</span></div>
+    <div class="next-row"><span class="tag">出现就停</span><span class="val">如果往返超过一天，就先不回。</span></div>
+    <div class="next-row"><span class="tag">看多久</span><span class="val">这周内定下来。</span></div></div>`;
+
+const VERDICT_V2 = `
+  <div class="v-top"><span class="vp">第 2 版 <i style="font-style:normal;color:var(--muted)">▾</i></span><span class="saved">已存档</span><button class="redo" onclick="redo()">再推一次</button></div>
+  <div class="qline">${Q}</div>
+  <div class="search"><div class="search-h">联网查到 <span>可能过时，以官方为准</span></div>
+    <p>查到的信息不涉及提问者所在学校的具体安排。国务院办公厅通知显示 2026 年元旦放假为 1 月 1 日至 3 日共 3 天，并非 4 天；火车票提前 15 天发售，12 月 18 日起可购 1 月 1 日车票（查询时间：2025 年 12 月）。多所高校的期末考试安排显示 C 语言、高数等科目时间各不相同，无法确认提问者所说的 1 月 11 日 C 语言和 1 月 15 日高数考试是否属实。</p>
+    <div class="src">
+      <div class="src-row"><b>国务院办公厅关于 2026 年部分节假日安排的通知</b><button onclick="toggleSrc(this)">摘要</button></div><div class="src-sum">元旦：1 月 1 日至 3 日放假调休，共 3 天。</div>
+      <div class="src-row"><b>连休三天！定好闹钟，即将开售</b><button onclick="toggleSrc(this)">摘要</button></div><div class="src-sum">火车票提前 15 天发售，12 月 18 日起可购 1 月 1 日车票。</div>
+      <div class="src-row"><b>2026 年就要来了！全年放假日历快收藏</b><button onclick="toggleSrc(this)">摘要</button></div><div class="src-sum">2026 年部分节假日安排汇总。</div>
+    </div></div>
+  <h1 class="headline"><span class="pin">3</span>你已倾向留校，这个倾向合理；先算回家一趟实际吃掉多少复习时间，再决定。</h1>
+  <div class="sec">已知与待补</div>
+  <div class="syscard"><div class="sys-h"><span class="pin">1</span>系统已算好 · 4</div>
+    <ul><li>关键日期：12月31日（周四）、1月11日（周一）、1月15日（周五）</li>
+      <li>假期：12月31日–1月3日，共 4 天；1月4日 返程/返岗</li>
+      <li>12月31日 → 1月11日：11 天</li>
+      <li>1月15日之后进入开放区间（寒假）</li></ul></div>
+  <div class="twocol">
+    <div class="lcard g"><div class="lc-h"><span class="pin">2</span>已知 · 4</div>
+      <ul><li>12.31 开始放四天假</li><li>1.11 考 C 语言</li><li>1.15 考高数</li><li>家在简阳、学校在绵阳</li></ul></div>
+    <div class="lcard"><div class="lc-h">待补 · 5</div>
+      <ul><li>回家单程要多久、路上花多少时间</li><li>回家后能不能安静复习，有没有人打扰</li><li>两门课现在复习到哪一步，还剩多少没看</li><li>这次回家有没有必须到场的事</li><li>来回车票钱和请假成本，自己能不能接受</li></ul></div>
+  </div>
+  <div class="sec">下一步</div>
+  <div class="next"><div class="next-row"><span class="tag">先做</span><span class="val">先算回家一趟实际吃掉多少复习时间，再决定。</span></div>
+    <div class="next-row"><span class="tag">出现就停</span><span class="val">如果往返超过一天，就先不回。</span></div>
+    <div class="next-row"><span class="tag">看多久</span><span class="val">这周内定下来。</span></div></div>`;
+
+let msgs = [];
+function renderChat(){
+  const flow = document.getElementById("chatFlow");
+  let html = "";
+  for (const m of msgs) {
+    if (m.role === "meta") html += `<div class="meta-row">${m.text}</div>`;
+    else if (m.role === "meta-center") html += `<div class="meta-row center">${m.text}</div>`;
+    else html += `<div class="bubble ${m.role}">${m.text}</div>`;
+  }
+  if (msgs.some(m => m.role === "meta")) html += "";
+  flow.innerHTML = html || "";
+  flow.scrollTop = flow.scrollHeight;
+  if (S.busy) {
+    const d = document.createElement("div");
+    d.className = "thinking";
+    d.innerHTML = `<span class="spin"></span><span>${S.thinkText || "理一下…"}</span>`;
+    flow.appendChild(d);
+    flow.scrollTop = flow.scrollHeight;
+  }
+  renderChips();
+}
+function renderChips(){
+  const el = document.getElementById("chips");
+  if (!el) return;
+  if (S.page !== "judge") { el.innerHTML = ""; return; }
+  if (!msgs.some(m => m.role === "user")) {
+    el.innerHTML = `<button class="chip" data-q="${Q}">12.31 放四天假，1.11 考 C 语言，1.15 考高数，元旦要不要回家？</button>` + `<button class="chip" data-q="">我先看看界面</button>`;
+  } else if (msgs.filter(m => m.role === "user").length === 1) {
+    el.innerHTML = `<button class="chip" data-q="${SUPP}">补充：我很想先留校复习</button>`;
+  } else el.innerHTML = "";
+  el.querySelectorAll(".chip").forEach(b => b.onclick = () => {
+    const q = b.dataset.q;
+    if (!q) return;
+    document.getElementById("composer").value = q;
+    sendInput();
+  });
+}
+function renderJudge(){
+  const v = document.getElementById("verdict");
+  if (!v) return;
+  v.innerHTML = S.v === 0 ? `<div class="empty"><div class="kicker">判断</div><h2>你现在在犹豫什么？</h2><p>说一句就好。它会先把已知与待补分开，再给你一个能被证伪的判断。</p></div>` : (S.v === 1 ? VERDICT_V1 : VERDICT_V2);
+}
+function renderLedger(){
+  const el = document.getElementById("page-ledger");
+  const reviewed = S.reviewed;
+  const pending = reviewed ? 2 : 3;
+  el.innerHTML = `<div class="page-inner">
+    <h1>账本</h1><div class="sub">判断都存在这里。多推一次，多一版。</div>
+    <div class="lg-top"><button class="btn primary" onclick="go('judge')">＋ 新判断</button></div>
+    <div class="stats3"><div class="stat"><span>判断</span><b id="lgJudged">1</b></div>
+      <div class="stat"><span>已复盘</span><b id="lgReviewed">${reviewed ? 1 : 0}</b></div>
+      <div class="stat"><span>待验证假设</span><b id="lgPending">${pending}</b></div></div>
+    <div class="subtabs"><button class="on">判断</button><button>复盘汇总</button></div>
+    <div class="rec"><div class="grow">
+      <div class="q">“${Q}”</div>
+      <div class="sum">${reviewed ? "你已倾向留校，这个倾向合理；先算回家一趟实际吃掉多少复习时间，再决定。" : "你已倾向留校，这个倾向合理；先算回家一趟实际吃掉多少复习时间，再决定。"}</div>
+      <div class="meta">12月14日 · 2 版 · <span class="st ${reviewed ? "done" : ""}">${reviewed ? "已复盘 · 实际：回家复习了" : "待复盘"}</span></div>
+    </div><div class="rec-btns"><button class="btn" id="btnReview" onclick="openReview()">${reviewed ? "看复盘" : "复盘"}</button><button class="btn danger">删除</button></div></div>
+  </div>`;
+}
+function renderMemory(){
+  document.getElementById("page-memory").innerHTML = `<div class="page-inner">
+    <h1>记忆</h1><div class="sub">长期背景按“身份 / 环境”分槽保存，没提到的槽不出现。同类问题里的倾向，会慢慢修正。</div>
+    <div class="mem-card"><h3>长期背景 <span>只显示你真正提到过的信息</span></h3>
+      <div class="note">日期、考试、一次性的安排、做完的事和决定，留在那次判断里。</div>
+      <div class="bgcard"><span><span class="pin">1</span>在绵阳上大学，家在简阳</span><span class="tag">背景</span><button>删</button></div></div>
+    <div class="mem-sec"><span class="pin">2</span>领域倾向</div><div class="mem-sub">同一类问题放一起：你怎么选、最近变没变、原话是哪句。</div>
+    <div class="dom"><div class="dom-h">关系与家庭 <span class="pill2">观察中</span><button>删除</button></div>
+      <div class="dom-meta">基于 1 次判断 · 更新于 12月14日</div>
+      <p>目前看，用户在假期取舍上更看重复习进度，倾向减少来回折腾；样本还少，先当观察。</p>
+      <div class="tend"><div class="th">更看重复习进度，而不是来回折腾 <span class="pill2">观察中</span></div>
+        <div class="evi"><span class="pin">3</span>原话：${SUPP}</div>
+        <div class="bar"><i style="width:35%"></i></div>
+        <div class="evi">置信度 35% · 1 条原话</div></div></div>
+    <div class="mem-foot">倾向只是过去更像这样，这次不一样，就按这次算。</div>
+  </div>`;
+}
+function renderModels(){
+  const cards = [
+    ["问题框定","Problem Framing","很多问题解不开，是因为一开始就问错了。"],
+    ["苏格拉底诘问","Socratic Questioning","不停追问「你凭什么这么想」，直到问题露出真面目。"],
+    ["路径依赖","Path Dependence","早年的选择会越滚越大，今天的局面大半是历史攒出来的。"],
+    ["学习曲线","Learning Curve","做得越多越熟练，效率会慢慢上来。"],
+    ["复利效应","Compounding","小的好处反复累积，时间长了差距惊人。"],
+    ["二阶效应","Second-Order Effects","每个决定都有「然后呢」，间接后果常比直接后果大。"]
+  ];
+  document.getElementById("page-models").innerHTML = `<div class="page-inner">
+    <h1>思维模型库</h1><div class="sub">42 个内部检查用的思维模型。结果只呈现真正的分歧，不会逐条列角度。</div>
+    <div class="hot">你最近常触发 <b>锚定效应 · 1</b></div>
+    <input class="search2" placeholder="搜名字、关键词，比如：沉没成本 / 止损 / 概率" />
+    <div class="fchips"><button class="on">全部</button><button>问题拆解</button><button>解释生成</button><button>选项比较</button><button>概率判断</button><button>偏差检查</button><button>假设验证</button><button>动态分析</button></div>
+    <div class="mgroup"><h3>问题拆解 · 2</h3><div class="gm">先把问题本身拆开：到底在决定什么、边界在哪。</div>
+      <div class="mgrid">${cards.slice(0,2).map(c=>`<div class="mcard"><b>${c[0]}</b><em>${c[1]}</em><p>${c[2]}</p><div class="mt">▸ 成立条件和失效边界</div></div>`).join("")}</div>
+      <h3>解释生成 · 7</h3><div class="gm">为已经发生的结果找一个能站得住的解释。</div>
+      <div class="mgrid">${cards.slice(2).map(c=>`<div class="mcard"><b>${c[0]}</b><em>${c[1]}</em><p>${c[2]}</p><div class="mt">▸ 成立条件和失效边界</div></div>`).join("")}</div>
+    </div>
+  </div>`;
+}
+function renderKf(){
+  const k = KFS[S.kf];
+  const win = document.getElementById("kfWin");
+  if (win) win.innerHTML = `
+    <div class="kf-meta"><span>KEYFRAME 0${S.kf+1} / 0${KFS.length}</span><span class="tone t-${k.tone}"><i></i>${k.short}</span></div>
+    <div class="kf-title">${k.title}</div>
+    <div class="kf-desc">${k.desc}</div>
+    <ul class="kf-pts">${k.pts.map(p=>`<li>${p}</li>`).join("")}</ul>
+    <div class="kf-pins">${k.pins}</div>
+    <div class="kf-dots">${KFS.map((x,i)=>`<button class="${i===S.kf?"on":""}" onclick="setKf(${i})">0${i+1}<small>${x.short.split("·").pop().trim()}</small></button>`).join("")}</div>
+    <div class="kf-close"><button onclick="closeExplain()">继续 →</button></div>`;
+  const now = document.getElementById("kfNow"); if (now) now.textContent = "0" + (S.kf+1);
+}
+function openExplain(){ renderKf(); document.getElementById("kfFloat").classList.add("open"); }
+function closeExplain(){ document.getElementById("kfFloat").classList.remove("open"); }
+function setKf(i){ S.kf = i; renderKf(); }
+
+/* ============ 交互 ============ */
+function go(page){
+  S.page = page;
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === page));
+  ["judge","ledger","memory","models"].forEach(p => document.getElementById("page-"+p).classList.toggle("on", p === page));
+  if (page === "ledger") { renderLedger(); if (S.kf !== 3) setKf(3); }
+  if (page === "memory") { renderMemory(); if (S.kf !== 2) setKf(2); }
+  if (page === "models") { renderModels(); if (S.kf === 3) setKf(5); }
+  renderChips();
+}
+function sendInput(){
+  const ta = document.getElementById("composer");
+  const text = ta.value.trim();
+  if (!text || S.busy) return;
+  ta.value = ""; ta.style.height = "auto";
+  if (!S.v) {
+    if (/(元旦|放假|回家|考|期末|假期)/.test(text)) {
+      msgs = [{role:"user", text}, {role:"meta", text:`理完了 · 4 步 · 15.7s　<button onclick="toast('步骤：事实收口 → 内部交叉检查 → 独立推演 → 综合判断')">步骤</button>`}];
+      S.busy = true; S.thinkText = "理一下…"; renderChat();
+      setTimeout(() => {
+        S.busy = false; S.v = 1; S.kf = 0;
+        renderChat(); renderJudge(); renderKf();
+      }, 700);
+    } else {
+      msgs = [{role:"user", text}, {role:"bot", text:"演示版先演这一个问题：“12.31 放四天假，1.11 考 C 语言，1.15 考高数，元旦要不要回家？” 点上面的快捷问题，或者换一句带日期 / 考试 / 回家的话试试。"}];
+      renderChat();
+    }
+  } else {
+    msgs.push({role:"user", text});
+    if (S.v === 1) {
+      msgs.push({role:"bot", text:"想先留学校复习，这个念头挺实在的，来回折腾确实耗神。不过这条偏向还差一条信息：C 语言和高数现在各复习到哪一步了，如果这两门心里已经有底，回家四天也不至于慌。"});
+      msgs.push({role:"meta-center", text:"收到新信息：补充了复习优先。自动更新判断。"});
+      msgs.push({role:"meta", text:`理完了 · 4 步 · 64ms　<button onclick="toast('步骤：收口 → 内部检查 → 独立推演 → 综合判断')">步骤</button>`});
+      S.busy = true; S.thinkText = "自动更新判断…"; renderChat();
+      setTimeout(() => {
+        S.busy = false; S.v = 2; S.kf = 1;
+        msgs.push({role:"meta-center", text:`更新完成 · 第 2 版 — 补充了复习优先　<button onclick="toast('第 1 版仍可查看；当前显示最新一版')">查看</button>`});
+        renderChat(); renderJudge(); renderKf();
+      }, 800);
+    } else {
+      msgs.push({role:"bot", text:"这条我记下了。演示版里主要演“补新信息 → 自动更新 / 复盘 / 记忆 / 设置 / 外观”。想看哪一块，点左边对应的地方，或点右边关键帧。"});
+      renderChat();
+    }
+  }
+}
+function applyQ(){ const ta = document.getElementById("composer"); ta.value = Q; sendInput(); }
+function applySupp(){ const ta = document.getElementById("composer"); ta.value = SUPP; sendInput(); }
+function redo(){ if (!S.v) return; S.v = 1; renderJudge(); setKf(0); }
+function resetAll(){
+  S.v = 0; S.reviewed = false; S.profileAdded = false; msgs = []; chat = [];
+  closeOverlay(); document.getElementById("popover").classList.remove("open");
+  document.getElementById("composer").value = "";
+  go("judge"); renderJudge(); renderChat(); setKf(0);
+  renderLedger(); renderMemory(); renderModels();
+}
+function toast(msg){ /* 轻提示：用光标旁的面板已足够 */ }
+function toggleSrc(btn){
+  const sum = btn.closest(".src-row").nextElementSibling;
+  if (sum && sum.classList.contains("src-sum")) sum.classList.toggle("open");
+}
+function replayKf(i){
+  closeOverlay(); document.getElementById("popover").classList.remove("open");
+  setKf(i);
+  if (i === 0) { if (!S.v || S.v < 1) { msgs = [{role:"user", text:Q}]; S.v = 1; S.kf = 0; } go("judge"); renderJudge(); renderChat(); }
+  if (i === 1) { if (S.v < 2) { msgs = [{role:"user", text:Q}, {role:"meta", text:"理完了 · 4 步 · 15.7s"},{role:"user", text:SUPP},{role:"bot", text:"想先留学校复习，这个念头挺实在的，来回折腾确实耗神。不过这条偏向还差一条信息：C 语言和高数现在各复习到哪一步了，如果这两门心里已经有底，回家四天也不至于慌。"},{role:"meta-center", text:"收到新信息：补充了复习优先。自动更新判断。"}]; S.v = 2; S.kf = 1; } go("judge"); renderJudge(); renderChat(); }
+  if (i === 2) go("memory");
+  if (i === 3) { go("ledger"); openReview(); }
+  if (i === 4) openSettings();
+  if (i === 5) togglePalette(true);
+}
+/* 复盘 */
+let hypo = [null, null, null];
+function openReview(){
+  S.kf = 3; renderKf();
+  const hs = ["回家四天不会明显影响复习","往返路上的时间可以接受","在家能安静复习，不会被打扰"];
+  document.getElementById("modal").innerHTML = `<div class="mh"><h2>复盘 · 第 2 版</h2><button onclick="closeOverlay()">×</button></div>
+    <div class="msub">系统从这一版抽出 3 条关键假设，点一下就行。</div>
+    ${hs.map((h,i)=>`<div class="hypo"><p>${h}</p><div class="seg" data-i="${i}"><button data-v="成立" onclick="pickHypo(${i}, this)">成立</button><button data-v="不成立" onclick="pickHypo(${i}, this)">不成立</button><button data-v="还没验证" onclick="pickHypo(${i}, this)">还没验证</button></div></div>`).join("")}
+    <label class="fld" for="rvAct">实际发生了什么（可选）</label>
+    <textarea id="rvAct" rows="2" placeholder="例如：8 周后……"></textarea>
+    <label class="fld" for="rvLesson">写给半年后的自己（一句话，可选）</label>
+    <input id="rvLesson" type="text" placeholder="例如：先问需求，再动手。" />
+    <div class="mfoot"><button class="btn primary" id="btnSubmitReview" onclick="submitReview()">提交复盘</button><span class="msg" id="rvMsg"></span></div>`;
+  document.getElementById("overlay").classList.add("open");
+}
+function pickHypo(i, btn){
+  hypo[i] = btn.dataset.v;
+  btn.parentElement.querySelectorAll("button").forEach(b => b.classList.remove("on"));
+  btn.classList.add("on");
+}
+function submitReview(){
+  const act = (document.getElementById("rvAct")?.value || "回家复习了").trim();
+  S.reviewed = true;
+  closeOverlay();
+  go("ledger");
+  S.kf = 3; renderKf();
+  // 账本上直接标出复盘完成
+  setTimeout(() => {
+    const st = document.querySelector("#page-ledger .st");
+    if (st) { st.textContent = "已复盘 · 实际：" + act; st.classList.add("done"); }
+  }, 10);
+}
+/* 设置 */
+function openSettings(){
+  S.kf = 4; renderKf();
+  document.getElementById("overlay").classList.add("open");
+  renderSettings();
+}
+function renderSettings(){
+  const prof = S.profileAdded ? `
+      <div class="api-row"><div class="grow"><b>DeepSeek 备用</b><div class="dpi">deepseek-chat · https://api.deepseek.com · 自动判断</div></div>
+        <div class="acts"><button>测试</button><button>设置当前</button><button class="del">删除</button></div></div>` : "";
+  document.getElementById("modal").innerHTML = `<div class="mh"><h2>设置</h2><button onclick="closeOverlay()">×</button></div>
+    <div class="msub">Key 只留在这台设备。</div>
+    <div class="data-h">模型接口</div>
+    <div class="api-row"><div class="grow"><b><span class="pin">1</span>DeepSeek</b><div class="dpi">deepseek-chat · https://api.deepseek.com · 自动判断</div></div>
+      <div class="acts"><button>测试</button><button>编辑</button><button class="del">删除</button></div></div>
+    ${prof}
+    <div class="addform" id="addform" style="display:none">
+      <label>API Key</label><input id="keyInput" type="text" placeholder="粘贴 API Key（如 sk-...）" autocomplete="off" />
+      <div class="detect" id="detect">粘贴后自动识别接口与默认模型</div>
+      <div class="row"><button class="btn" id="btnTestConn" onclick="testConn()">测试连接</button><button class="btn primary" id="btnAddProfile" onclick="addProfile()">添加</button><button class="btn" onclick="document.getElementById('addform').style.display='none'">取消</button><span class="msg" id="connMsg"></span></div>
+    </div>
+    <button class="btn" id="btnAddProfileOpen">＋ 加一个</button>
+    <div class="data-h">数据</div>
+    <div class="data-note"><span class="pin">2</span>判断、记忆、接口都在本机；换浏览器不会自动同步。</div>
+    <div class="data-btns"><button class="btn">导出备份</button><label><input type="checkbox" />包含 API Key</label><button class="btn">导入备份</button></div>
+    <div class="data-btns" style="margin-top:8px"><button class="btn danger">清空本地数据</button><span>占用约 37.8 KB</span></div>
+    <div class="about">认知脚手架 v1.0 · 当前接口：DeepSeek · deepseek-chat · 12月14日</div>`;
+  const open = document.getElementById("btnAddProfileOpen");
+  if (open) open.onclick = () => { document.getElementById("addform").style.display = "block"; document.getElementById("keyInput").focus(); };
+  const ki = document.getElementById("keyInput");
+  if (ki) ki.oninput = () => {
+    const v = ki.value.trim(); const el = document.getElementById("detect");
+    if (v.startsWith("sk-or-")) el.innerHTML = `识别为 <b>OpenRouter</b> · 默认模型待拉取`;
+    else if (v.startsWith("sk-")) el.innerHTML = `识别为 <b>DeepSeek</b> · deepseek-chat · https://api.deepseek.com`;
+    else if (v.startsWith("AIza")) el.innerHTML = `识别为 <b>Gemini</b> · gemini-2.0-flash`;
+    else if (v.startsWith("gsk_")) el.innerHTML = `识别为 <b>Groq</b> · llama-3.3-70b`;
+    else if (v) el.innerHTML = `识别为 <b>OpenAI</b> · gpt-4o-mini`;
+    else el.innerHTML = "粘贴后自动识别接口与默认模型";
+  };
+}
+function closeOverlay(){ document.getElementById("overlay").classList.remove("open"); S.modal = null; document.getElementById("overlay").onclick = null; }
+function testConn(){
+  const ki = document.getElementById("keyInput");
+  const msg = document.getElementById("connMsg");
+  if (!ki || !ki.value.trim()) { if (msg) { msg.textContent = "先填一个 API Key"; msg.style.color = "var(--danger)"; } return; }
+  if (msg) { msg.textContent = "测试中…"; msg.style.color = "var(--muted)"; }
+  setTimeout(() => { if (msg) { msg.textContent = "连接成功"; msg.style.color = "var(--ok)"; } }, 600);
+}
+function addProfile(){
+  const ki = document.getElementById("keyInput");
+  if (!ki || !ki.value.trim()) return;
+  S.profileAdded = true;
+  renderSettings();
+  // 重新打开设置面板时，原来的添加表单已收起，这里给个轻提示
+  const form = document.getElementById("addform");
+  if (form) form.style.display = "none";
+}
+/* 外观 */
+function togglePalette(force){
+  S.palette = force === true ? true : !S.palette;
+  if (S.palette) { S.kf = 5; renderKf(); }
+  renderPalette();
+  document.getElementById("popover").classList.toggle("open", S.palette);
+}
+function renderPalette(){
+  const t = document.documentElement.dataset.theme || "blue";
+  const st = document.documentElement.dataset.style || "scaffold";
+  document.getElementById("popover").innerHTML = `
+    <div class="pop-h">配色<small>恢复默认</small></div>
+    <div class="opts">
+      <button class="opt ${t==="blue"?"on":""}" data-theme="blue"><i class="sw sw-blue"></i><span><b>蓝白</b><small>默认</small></span></button>
+      <button class="opt ${t==="red"?"on":""}" data-theme="red"><i class="sw sw-red"></i><span><b>华为白红</b><small>白底红</small></span></button>
+      <button class="opt ${t==="ink"?"on":""}" data-theme="ink"><i class="sw sw-ink"></i><span><b>墨金</b><small>暗夜</small></span></button>
+      <button class="opt" data-theme="custom"><i class="sw sw-custom"></i><span><b>自定义</b><small>四个主色</small></span></button>
+    </div>
+    <div class="pop-h">界面风格</div>
+    <div class="opts two">
+      <button class="opt ${st==="scaffold"?"on":""}" data-style="scaffold"><span><b>脚手架</b><small>现在这种</small></span></button>
+      <button class="opt ${st==="paper"?"on":""}" data-style="paper"><span><b>纸面杂志</b><small>米白、衬线</small></span></button>
+    </div>
+    <div class="pop-note">只影响这台设备的外观，不改变判断、记忆和接口配置。</div>`;
+  document.querySelectorAll("#popover .opt").forEach(b => b.onclick = (ev) => { ev.stopPropagation();
+    if (b.dataset.theme) { if (b.dataset.theme !== "custom") document.documentElement.dataset.theme = b.dataset.theme; }
+    if (b.dataset.style) document.documentElement.dataset.style = b.dataset.style;
+    renderPalette();
+  });
+}
+/* 事件绑定 */
+document.getElementById("sendBtn").onclick = sendInput;
+document.getElementById("composer").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendInput(); }
+});
+document.getElementById("composer").addEventListener("input", e => {
+  const el = e.target; el.style.height = "auto"; el.style.height = Math.min(90, el.scrollHeight) + "px";
+  document.getElementById("sendBtn").disabled = !el.value.trim();
+});
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  const p = b.dataset.tab;
+  if (p === "judge") { if (S.kf > 1 && S.v >= 2) setKf(1); else if (S.v === 1) setKf(0); else setKf(0); }
+  go(p);
+});
+document.getElementById("btnNew").onclick = resetAll;
+document.getElementById("btnReplay").onclick = resetAll;
+document.getElementById("btnExplain").onclick = openExplain;
+document.getElementById("btnPalette").onclick = () => togglePalette();
+document.getElementById("btnSettings").onclick = openSettings;
+document.getElementById("overlay").onclick = e => { if (e.target === e.currentTarget) closeOverlay(); };
+document.addEventListener("mousemove", e => {
+  const c = document.getElementById("cursor"); if (!c) return;
+  c.style.left = e.clientX + "px"; c.style.top = e.clientY + "px";
+});
+document.addEventListener("mousedown", () => document.getElementById("cursor")?.classList.add("down"));
+document.addEventListener("mouseup", () => document.getElementById("cursor")?.classList.remove("down"));
+document.addEventListener("click", e => {
+  if (S.palette && !e.target.closest("#popover") && !e.target.closest("#btnPalette")) { S.palette = false; renderPalette(); document.getElementById("popover").classList.remove("open"); }
+});
+
+/* ============ 视频模式 ============ */
+window.__demo = {
+  caption(t){ document.getElementById("caption").textContent = t || ""; },
+  title(){
+    const tc = document.getElementById("titleCard");
+    tc.classList.add("on");
+    tc.querySelectorAll(".ict-tag,.team-line,h1,p,.meta").forEach(el => el.style.display = "");
+    document.getElementById("endContent").style.display = "none";
+  },
+  hideTitle(){ document.getElementById("titleCard").classList.remove("on"); },
+  end(){
+    const tc = document.getElementById("titleCard");
+    tc.classList.add("on");
+    tc.querySelectorAll(".ict-tag,.team-line,h1,p,.meta").forEach(el => el.style.display = "none");
+    document.getElementById("endContent").style.display = "block";
+  },
+  explain(i){ setKf(i); openExplain(); },
+  closeExplain(){ closeExplain(); },
+  state(){ return { page:S.page, v:S.v, kf:S.kf, reviewed:S.reviewed, profileAdded:S.profileAdded, palette:S.palette, modal: !!document.getElementById("overlay").classList.contains("open"), explain: document.getElementById("kfFloat").classList.contains("open") }; }
+};
+if (/video/i.test(location.hash)) document.body.classList.add("video");
+
+/* ============ 初始化 ============ */
+renderJudge(); renderChat(); renderKf(); renderLedger(); renderMemory(); renderModels(); renderPalette();
+const isVideoMode = /video/i.test(location.hash);
+if (!isVideoMode) {
+  window.__demo.title();
+  const sb = document.getElementById("startBtn");
+  if (sb) sb.onclick = (e) => { e.stopPropagation(); window.__demo.hideTitle(); };
+}
+</script>
+</body>
+</html>

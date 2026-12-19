@@ -48,6 +48,9 @@ const SYNC_CODE_RE = /^[A-Za-z0-9_-]{6,32}$/;
 
 export function SettingsDialog() {
   const { store, state } = useApp();
+  const isStandalone =
+    typeof window !== "undefined" &&
+    window.__SCAFFOLD_STANDALONE__ === true;
   const fileRef = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [message, setMessage] = useState("");
@@ -656,6 +659,7 @@ export function SettingsDialog() {
           <span className="mut-sm">占用约 {formatBytes(bytes)}</span>
         </div>
 
+        {!isStandalone ? (
         <div
           className="api-card"
           style={{
@@ -716,6 +720,7 @@ export function SettingsDialog() {
             </p>
           ) : null}
         </div>
+        ) : null}
       </section>
 
       <hr className="divider" />

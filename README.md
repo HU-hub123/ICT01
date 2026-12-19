@@ -229,19 +229,27 @@ docker run --rm -p 3000:3000 \
 
 打开 `http://localhost:3000`，健康检查 `GET /api/health`。
 
-### 当前在线（华为云）
+### 当前演示与历史部署（华为云）
 
-- 地址：<http://120.46.86.251:3000/>
+> 2026-12-19：原华为云 ECS 因资源额度已释放，原地址 `http://120.46.86.251:3000/` 不再在线。当前请使用离线交付物：
+
+- 离线 Demo（无需 Key）：`03-演示Demo/认知脚手架-Demo.html`
+- 完整分享版（自己的 Key）：`02-源码-ICT01/dist-share/认知脚手架-分享版.html`
+- 测试报告：`05-测试报告/认知脚手架-12场景手工测试报告.pdf`
+- GitHub Pages 静态入口：`docs/index.html`（仓库启用 Pages 后可访问 `https://HU-hub123.github.io/ICT01/`；需先推送并启用）
+
+历史部署验证（已结束）：
+- 地址：原 `http://120.46.86.251:3000/`（现不可用）
 - 区域：华北-北京四（cn-north-4）
 - 规格：ECS `s6.large.2`（2 vCPU / 4 GiB），40 GB SSD，200 Mbps 按流量 EIP
 - 运行：auto-deploy Skill 一键部署（Docker Compose，Node 22 容器，应用端口 3000）
-- 健康检查：<http://120.46.86.251:3000/api/health>
-- 数据：复用既有华为云 RDS MySQL 8.0 + DCS Redis 6.0，经 VPC 对等连接内网访问
-- 部署记录：`04-方案图表与报告截图/auto-deploy-skill-run.md`（本仓库 `docs/DEPLOY-HUAWEI.md` 第 2 节）
+- 健康检查：`/api/health`
+- 数据：华为云 RDS MySQL 8.0 + DCS Redis 6.0，经 VPC 对等连接内网访问（上传 / 恢复已验证）
+- 部署记录：`docs/DEPLOY-HUAWEI.md` 第 2 节
 
 更新方式：使用 auto-deploy Skill 重新部署本仓库；或在 ECS 上 `git pull` 后 `docker compose up -d --build`（容器应用端口 3000）。
 
-> 当前是 HTTP 演示地址。模型 API Key 会经过浏览器→服务器→厂商，正式公开使用前应换成 HTTPS 域名。
+> 历史演示为 HTTP 地址，现已随 ECS 释放下线。模型 API Key 会经过浏览器→服务器→厂商；若重新公开部署，应使用 HTTPS 域名。
 
 > 云同步（可选）：服务端配置好 RDS/Redis 环境变量并重启后，设置页“数据”里会出现华为云同步区块；未配置时功能自动关闭。详见 [docs/DEPLOY-HUAWEI.md](docs/DEPLOY-HUAWEI.md) 第 4 节。
 
