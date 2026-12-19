@@ -236,7 +236,7 @@ docker run --rm -p 3000:3000 \
 - 离线 Demo（无需 Key）：`03-演示Demo/认知脚手架-Demo.html`
 - 完整分享版（自己的 Key）：`02-源码-ICT01/dist-share/认知脚手架-分享版.html`
 - 测试报告：`05-测试报告/认知脚手架-12场景手工测试报告.pdf`
-- GitHub Pages 静态入口：`docs/index.html`（仓库启用 Pages 后可访问 `https://HU-hub123.github.io/ICT01/`；需先推送并启用）
+- GitHub Pages 静态入口：<https://hu-hub123.github.io/ICT01/>（Demo 与完整分享版；非华为云在线服务；由仓库 `docs/` 发布）
 
 历史部署验证（已结束）：
 - 地址：原 `http://120.46.86.251:3000/`（现不可用）
